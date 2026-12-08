@@ -47,8 +47,10 @@
         { "target": "nsis", "arch": ["x64"] },
         { "target": "portable", "arch": ["x64"] }
       ],
-      "icon": "build/icon.ico",
-      "artifactName": "FNC-Client-${version}-${arch}-${target}.${ext}"
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "FNC-Client-${version}-Portatil.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -56,6 +58,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "FNC Client",
+      "artifactName": "FNC-Client-${version}-Instalador.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
     }
