@@ -1,0 +1,15 @@
+[
+  {
+    "modid": "fncclient",
+    "name": "FNC Client",
+    "description": "Mods de PvP do FNC Client: No Hurt Cam, Perspective, Zoom, Toggle Sprint, Keystrokes, CPS, HUDs de BedWars e HG.",
+    "version": "1.0.0",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "authorList": ["FNC"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]

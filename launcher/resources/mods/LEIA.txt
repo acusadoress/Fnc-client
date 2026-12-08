@@ -1,0 +1,2 @@
+Os arquivos fnc-mod-1.8.9.jar e fnc-mod-1.7.10.jar sao copiados para esta pasta
+automaticamente pelo build (GitHub Actions ou build-windows.bat) antes de gerar o .exe.
