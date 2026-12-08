@@ -1,5 +1,8 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.compat.Compat;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.TextHudModule;
@@ -57,5 +60,10 @@ public class ComboCounter extends TextHudModule {
     @Override
     protected String[] lines(boolean preview) {
         return new String[]{"Combo: " + (preview && combo == 0 ? 3 : combo)};
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.blaze_rod);
     }
 }

@@ -1,5 +1,8 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.compat.Compat;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.TextHudModule;
@@ -33,5 +36,10 @@ public class ReachDisplay extends TextHudModule {
         boolean recent = lastReach >= 0 && System.currentTimeMillis() - lastHit < 3000L;
         String v = recent ? String.format(Locale.ROOT, "%.2f", lastReach) : (preview ? "2.95" : "--");
         return new String[]{"Alcance: " + v};
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.diamond_sword);
     }
 }

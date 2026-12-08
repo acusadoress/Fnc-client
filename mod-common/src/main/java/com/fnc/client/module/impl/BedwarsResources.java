@@ -60,4 +60,9 @@ public class BedwarsResources extends ItemCounterHud {
                 })
         };
     }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.iron_ingot);
+    }
 }

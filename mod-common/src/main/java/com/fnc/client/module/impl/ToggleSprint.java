@@ -1,8 +1,15 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.HudModule;
 import com.fnc.client.module.ModuleManager;
+import com.fnc.client.setting.BoolSetting;
+import com.fnc.client.setting.ColorSetting;
+import com.fnc.client.setting.TextSetting;
+import com.fnc.client.util.Draw;
 import net.minecraft.client.settings.KeyBinding;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -11,8 +18,15 @@ import org.lwjgl.input.Mouse;
 public class ToggleSprint extends HudModule {
     private boolean toggled;
 
+    private final BoolSetting showText;
+    private final TextSetting sprintText;
+    private final ColorSetting color;
+
     public ToggleSprint() {
-        super("togglesprint", "Toggle Sprint", "Aperte Ctrl uma vez para correr sempre", Category.PVP, true);
+        super("togglesprint", "Alternar Agachar/Correr", "Aperte Ctrl uma vez para correr sempre", Category.PVP, true);
+        showText = add(new BoolSetting("show", "Mostrar texto na tela", true));
+        sprintText = add(new TextSetting("text", "Texto quando ligado", "Correndo (Toggle)", 32));
+        color = add(new ColorSetting("color", "Cor do texto", 0xFFFFFFFF));
     }
 
     public boolean isToggled() {
@@ -55,11 +69,12 @@ public class ToggleSprint extends HudModule {
     }
 
     private String status(boolean preview) {
+        if (!showText.get()) return preview ? "[" + sprintText.get() + "]" : null;
         ToggleSneak sneak = ModuleManager.toggleSneak;
         if (sneak != null && sneak.isEnabled() && sneak.isToggled()) return "[Agachado (Toggle)]";
-        if (toggled) return "[Correndo (Toggle)]";
+        if (toggled) return "[" + sprintText.get() + "]";
         if (mc.thePlayer != null && mc.thePlayer.isSprinting()) return "[Correndo (Segurando)]";
-        return preview ? "[Correndo (Toggle)]" : null;
+        return preview ? "[" + sprintText.get() + "]" : null;
     }
 
     @Override
@@ -76,7 +91,7 @@ public class ToggleSprint extends HudModule {
     @Override
     public void render(boolean preview) {
         String s = status(preview);
-        if (s != null) drawTextBox(s);
+        if (s != null) Draw.text(s, PAD, PAD, color.get());
     }
 
     @Override
@@ -87,5 +102,10 @@ public class ToggleSprint extends HudModule {
     @Override
     public int defaultY(int w, int h) {
         return 4 + 6 * 18;
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.feather);
     }
 }

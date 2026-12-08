@@ -1,9 +1,13 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.FNCMod;
 import com.fnc.client.compat.Compat;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.Module;
+import com.fnc.client.setting.BoolSetting;
 import net.minecraft.entity.player.EntityPlayer;
 
 /**
@@ -23,8 +27,16 @@ public class Perspective extends Module {
     private EntityPlayer patched;
     private float realYaw, realPitch, realPrevYaw, realPrevPitch;
 
+    private final BoolSetting invertPitch;
+    private final BoolSetting invertYaw;
+    private final BoolSetting toggleMode;
+    private boolean toggledOn;
+
     public Perspective() {
-        super("perspective", "Perspective (Freelook)", "Segure Alt esq. para olhar em volta", Category.PVP, true);
+        super("perspective", "Freelook (Perspective)", "Segure Alt esq. para olhar em volta", Category.PVP, true);
+        invertPitch = add(new BoolSetting("invert_pitch", "Inverter vertical (cima/baixo)", false));
+        invertYaw = add(new BoolSetting("invert_yaw", "Inverter horizontal (esq./dir.)", false));
+        toggleMode = add(new BoolSetting("toggle", "Modo alternar (aperta 1x liga, 1x desliga)", false));
     }
 
     public boolean isActive() {
@@ -33,8 +45,16 @@ public class Perspective extends Module {
 
     @Override
     public void onTickAlways() {
-        boolean want = isEnabled() && mc.thePlayer != null && mc.currentScreen == null
-                && Compat.isKeyDown(FNCMod.keyPerspective);
+        boolean want;
+        if (toggleMode.get()) {
+            while (FNCMod.keyPerspective.isPressed()) toggledOn = !toggledOn;
+            want = toggledOn;
+        } else {
+            toggledOn = false;
+            want = Compat.isKeyDown(FNCMod.keyPerspective);
+        }
+        want = want && isEnabled() && mc.thePlayer != null && mc.currentScreen == null;
+        if (!want && mc.currentScreen != null) toggledOn = false;
         if (want && !active) {
             active = true;
             camYaw = mc.thePlayer.rotationYaw;
@@ -71,8 +91,12 @@ public class Perspective extends Module {
 
     public void postRender(float partialTicks) {
         if (patched == null) return;
-        camYaw = patched.rotationYaw;
-        camPitch = patched.rotationPitch;
+        float dYaw = patched.rotationYaw - camYaw;
+        float dPitch = patched.rotationPitch - camPitch;
+        camYaw += invertYaw.get() ? -dYaw : dYaw;
+        camPitch += invertPitch.get() ? -dPitch : dPitch;
+        if (camPitch > 90f) camPitch = 90f;
+        if (camPitch < -90f) camPitch = -90f;
         patched.rotationYaw = realYaw;
         patched.rotationPitch = realPitch;
         patched.prevRotationYaw = realPrevYaw;
@@ -82,5 +106,10 @@ public class Perspective extends Module {
         if (mc.entityRenderer != null && mc.theWorld != null) {
             mc.entityRenderer.getMouseOver(partialTicks);
         }
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.ender_eye);
     }
 }

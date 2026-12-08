@@ -1,5 +1,8 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.Module;
 import net.minecraft.client.settings.KeyBinding;
@@ -34,5 +37,10 @@ public class ToggleSneak extends Module {
             toggled = false;
             ToggleSprint.release(mc.gameSettings.keyBindSneak);
         }
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.leather_boots);
     }
 }

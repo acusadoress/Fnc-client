@@ -5,7 +5,8 @@ public enum Category {
     HUD("HUD"),
     BEDWARS("BedWars"),
     HG("HG"),
-    VISUAL("Visual / FPS");
+    VISUAL("Visual"),
+    INTERFACE("Interface");
 
     public final String label;
 

@@ -24,6 +24,7 @@ public class FNCConfig {
         public int x = -1;
         public int y = -1;
         public float scale = 1.0f;
+        public Map<String, String> settings = new HashMap<String, String>();
     }
 
     public static class Data {

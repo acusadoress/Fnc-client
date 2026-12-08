@@ -1,5 +1,8 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.TextHudModule;
 import net.minecraft.client.resources.I18n;
@@ -53,5 +56,10 @@ public class PotionStatus extends TextHudModule {
     public void render(boolean preview) {
         if (lines(preview).length == 0) return;
         super.render(preview);
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.potionitem);
     }
 }

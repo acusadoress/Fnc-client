@@ -1,5 +1,8 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.Module;
 import net.minecraft.entity.player.EntityPlayer;
@@ -30,5 +33,10 @@ public class NoHurtCam extends Module {
             if (patched.hurtTime == 0) patched.hurtTime = savedHurtTime;
             patched = null;
         }
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.iron_sword);
     }
 }

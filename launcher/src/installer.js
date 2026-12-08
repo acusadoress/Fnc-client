@@ -127,6 +127,7 @@ class Installer {
 
     this.status('Instalando FNC mod...', 0.93);
     this.installMod();
+    this.installSplash();
     this.writeDefaultOptions();
 
     this.status('Verificando Java 8...', 0.95);
@@ -317,6 +318,48 @@ class Installer {
       if (/^fnc-mod-.*\.jar$/i.test(f) && f !== name) fs.rmSync(path.join(this.p.mods, f), { force: true });
     }
     fs.copyFileSync(src, path.join(this.p.mods, name));
+  }
+
+  /**
+   * Tela de carregamento do FNC: o Forge le config/splash.properties e as imagens
+   * de resources.zip (fundo preto, logo FNC, barras brancas).
+   */
+  installSplash() {
+    const srcDir = this.app.isPackaged
+      ? path.join(process.resourcesPath, 'splash')
+      : path.join(__dirname, '..', 'resources', 'splash');
+    const logo = path.join(srcDir, 'logo.png');
+    const blank = path.join(srcDir, 'blank.png');
+    if (!fs.existsSync(logo) || !fs.existsSync(blank)) return; // sem as imagens: usa a tela padrao
+    try {
+      const zip = new AdmZip();
+      zip.addFile('pack.mcmeta', Buffer.from(JSON.stringify({ pack: { pack_format: 1, description: 'FNC Client splash' } })));
+      zip.addFile('assets/fnc/textures/logo.png', fs.readFileSync(logo));
+      zip.addFile('assets/fnc/textures/blank.png', fs.readFileSync(blank));
+      zip.writeZip(path.join(this.p.instance, 'fnc-splash.zip'));
+
+      const cfgDir = path.join(this.p.instance, 'config');
+      fs.mkdirSync(cfgDir, { recursive: true });
+      const props = [
+        '# Tela de carregamento do FNC Client (gerado pelo launcher)',
+        'enabled=true',
+        'rotate=false',
+        'showMemory=false',
+        'logoOffset=0',
+        'background=0x000000',
+        'font=0xFFFFFF',
+        'barBorder=0xFFFFFF',
+        'bar=0xFFFFFF',
+        'barBackground=0x111111',
+        'resourcePackPath=fnc-splash',
+        'logoTexture=fnc:textures/logo.png',
+        'forgeTexture=fnc:textures/blank.png',
+      ];
+      fs.writeFileSync(path.join(cfgDir, 'splash.properties'), props.join('\n') + '\n', 'utf8');
+    } catch (e) {
+      // A tela de carregamento e so visual: nunca impede o jogo de abrir
+      this.status('Aviso: nao foi possivel criar a tela de carregamento (' + e.message + ')', 0.93);
+    }
   }
 
   /** Configuracoes otimizadas para FPS estavel (so na primeira vez). */

@@ -39,13 +39,32 @@
       {
         "from": "resources/mods",
         "to": "mods",
-        "filter": ["*.jar"]
+        "filter": [
+          "*.jar"
+        ]
+      },
+      {
+        "from": "resources/splash",
+        "to": "splash",
+        "filter": [
+          "*.png"
+        ]
       }
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.ico"
     },

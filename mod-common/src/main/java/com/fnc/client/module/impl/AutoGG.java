@@ -1,8 +1,13 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.FNCMod;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.Module;
+import com.fnc.client.setting.SliderSetting;
+import com.fnc.client.setting.TextSetting;
 import net.minecraft.util.EnumChatFormatting;
 
 import java.util.Locale;
@@ -16,8 +21,13 @@ public class AutoGG extends Module {
     private int delay = -1;
     private long lastSent;
 
+    private final TextSetting message;
+    private final SliderSetting delaySec;
+
     public AutoGG() {
         super("autogg", "Auto GG", "Manda gg no fim da partida", Category.BEDWARS, false);
+        message = add(new TextSetting("msg", "Mensagem", "gg", 64));
+        delaySec = add(new SliderSetting("delay", "Atraso", 1.5, 0, 5, 0.5, "s"));
     }
 
     public void onChat(String raw) {
@@ -34,7 +44,7 @@ public class AutoGG extends Module {
             int colon = lower.indexOf(": ");
             if (colon >= 0 && colon < idx && !t.contains(":")) continue;
             if (System.currentTimeMillis() - lastSent < 15000L) return;
-            delay = 30; // 1.5 s
+            delay = Math.max(1, (int) Math.round(delaySec.get() * 20));
             return;
         }
     }
@@ -46,7 +56,8 @@ public class AutoGG extends Module {
             delay = -1;
             if (mc.thePlayer != null) {
                 lastSent = System.currentTimeMillis();
-                mc.thePlayer.sendChatMessage(FNCMod.config.data.autoGGMessage);
+                String m = message.get().trim();
+                mc.thePlayer.sendChatMessage(m.isEmpty() ? "gg" : m);
             }
         }
     }
@@ -54,5 +65,10 @@ public class AutoGG extends Module {
     @Override
     protected void onDisable() {
         delay = -1;
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.writable_book);
     }
 }

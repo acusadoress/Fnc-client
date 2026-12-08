@@ -3,6 +3,9 @@ package com.fnc.client.module.impl;
 import com.fnc.client.FNCMod;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.Module;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import org.lwjgl.opengl.Display;
 
 /** Modulos visuais e de desempenho. */
@@ -14,6 +17,11 @@ public final class VisualModules {
     public static class Fullbright extends Module {
         public Fullbright() {
             super("fullbright", "Fullbright", "Brilho maximo", Category.VISUAL, false);
+        }
+
+        @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Blocks.glowstone);
         }
 
         @Override
@@ -49,12 +57,22 @@ public final class VisualModules {
         public NoFireOverlay() {
             super("nofire", "Sem fogo na tela", "Tira o fogo que tampa a visao", Category.VISUAL, true);
         }
+
+        @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Items.flint_and_steel);
+        }
     }
 
     /** Remove a mascara de abobora. */
     public static class NoPumpkin extends Module {
         public NoPumpkin() {
             super("nopumpkin", "Sem abobora na tela", "Tira o overlay da abobora", Category.VISUAL, true);
+        }
+
+        @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Blocks.pumpkin);
         }
     }
 
@@ -65,6 +83,11 @@ public final class VisualModules {
 
         public BackgroundFps() {
             super("bgfps", "FPS em segundo plano", "Limita FPS quando o jogo nao esta em foco", Category.VISUAL, true);
+        }
+
+        @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Items.clock);
         }
 
         @Override

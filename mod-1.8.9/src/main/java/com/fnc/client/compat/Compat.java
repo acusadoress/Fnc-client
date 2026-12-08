@@ -1,6 +1,12 @@
 package com.fnc.client.compat;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.GuiIngameForge;
+import net.minecraftforge.fml.client.FMLClientHandler;
+import org.lwjgl.opengl.GL11;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
@@ -109,6 +115,65 @@ public final class Compat {
         GlStateManager.depthMask(true);
         GlStateManager.disableBlend();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.popMatrix();
+    }
+
+    public static int scaleFactor() {
+        return new ScaledResolution(mc).getScaleFactor();
+    }
+
+    public static int displayHeight() {
+        return mc.displayHeight;
+    }
+
+    /** Desenha uma imagem (ResourceLocation) esticada no retangulo. */
+    public static void drawTexture(ResourceLocation tex, int x, int y, int w, int h, float alpha) {
+        mc.getTextureManager().bindTexture(tex);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.enableAlpha();
+        GlStateManager.color(1f, 1f, 1f, alpha);
+        Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, w, h, w, h);
+        resetColor();
+    }
+
+    public static void connectToServer(GuiScreen parent, String name, String address) {
+        FMLClientHandler.instance().connectToServer(parent, new ServerData(name, address, false));
+    }
+
+    public static void setHitboxes(boolean on) {
+        RenderManager rm = mc.getRenderManager();
+        if (rm != null) rm.setDebugBoundingBox(on);
+    }
+
+    /** Troca o HUD do Forge pelo nosso (para personalizar o placar). */
+    public static void installIngameGui() {
+        if (mc.ingameGUI != null && mc.ingameGUI.getClass() == GuiIngameForge.class) {
+            mc.ingameGUI = new FNCIngameGui(mc);
+        }
+    }
+
+    /** Linhas 3D (pares de pontos x,y,z relativos a camera). */
+    public static void drawLines(double[] pts, int color, float width) {
+        GlStateManager.pushMatrix();
+        GlStateManager.disableTexture2D();
+        GlStateManager.disableLighting();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.depthMask(false);
+        GL11.glLineWidth(width);
+        GlStateManager.color(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f, ((color >>> 24) & 255) / 255f);
+        GL11.glBegin(GL11.GL_LINES);
+        for (int i = 0; i + 2 < pts.length; i += 3) GL11.glVertex3d(pts[i], pts[i + 1], pts[i + 2]);
+        GL11.glEnd();
+        GL11.glLineWidth(1f);
+        GlStateManager.depthMask(true);
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1f, 1f, 1f, 1f);
         GlStateManager.popMatrix();
     }
 }

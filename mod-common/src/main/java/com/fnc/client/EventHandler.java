@@ -1,17 +1,23 @@
 package com.fnc.client;
 
 import com.fnc.client.gui.HudRenderer;
-import com.fnc.client.gui.MenuScreen;
+import com.fnc.client.compat.Compat;
+import com.fnc.client.gui.FNCMainMenu;
+import com.fnc.client.gui.FNCPauseMenu;
+import com.fnc.client.gui.HomeScreen;
 import com.fnc.client.module.Module;
 import com.fnc.client.module.ModuleManager;
 import com.fnc.client.module.impl.InfoHuds;
 import com.fnc.client.util.FpsCounter;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.FOVUpdateEvent;
+import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderBlockOverlayEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -39,6 +45,8 @@ public class EventHandler {
 
         if (e.phase != TickEvent.Phase.END) return;
 
+        Compat.installIngameGui();
+
         if (!startupApplied && mc.gameSettings != null) {
             startupApplied = true;
             mm.applyStartupState();
@@ -61,7 +69,11 @@ public class EventHandler {
         if (e.phase == TickEvent.Phase.START) {
             ModuleManager.noHurtCam.preRender();
             ModuleManager.perspective.preRender();
+            ModuleManager.timeChanger.preRender();
+            ModuleManager.weather.preRender();
         } else {
+            ModuleManager.weather.postRender();
+            ModuleManager.timeChanger.postRender();
             ModuleManager.perspective.postRender(e.renderTickTime);
             ModuleManager.noHurtCam.postRender();
             FpsCounter.onFrame();
@@ -73,7 +85,7 @@ public class EventHandler {
     @SubscribeEvent
     public void onKey(InputEvent.KeyInputEvent e) {
         if (FNCMod.keyMenu != null && FNCMod.keyMenu.isPressed() && mc.currentScreen == null) {
-            mc.displayGuiScreen(new MenuScreen());
+            mc.displayGuiScreen(new HomeScreen());
         }
     }
 
@@ -114,12 +126,22 @@ public class EventHandler {
     public void onOverlayPost(RenderGameOverlayEvent.Post e) {
         if (FNCMod.modules == null || e.type != RenderGameOverlayEvent.ElementType.ALL) return;
         if (mc.gameSettings.showDebugInfo) return; // F3 aberto
+        if (mc.currentScreen instanceof HomeScreen) return; // o editor ja desenha os HUDs
         HudRenderer.renderAll(false);
     }
 
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre e) {
         if (FNCMod.modules == null) return;
+        if (e.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS && ModuleManager.crosshair.isEnabled()) {
+            e.setCanceled(true);
+            // So desenha em 1a pessoa e sem F3, igual a mira normal
+            if (mc.gameSettings.thirdPersonView == 0 && !mc.gameSettings.showDebugInfo) {
+                int[] size = Compat.scaledSize();
+                ModuleManager.crosshair.draw(size[0], size[1]);
+            }
+            return;
+        }
         if (e.type == RenderGameOverlayEvent.ElementType.HELMET && ModuleManager.noPumpkin.isEnabled() && mc.thePlayer != null) {
             ItemStack helmet = mc.thePlayer.inventory.armorInventory[3];
             if (helmet != null && helmet.getItem() == Item.getItemFromBlock(Blocks.pumpkin)) {
@@ -141,8 +163,20 @@ public class EventHandler {
         if (FNCMod.modules == null) return;
         try {
             ModuleManager.tntTimer.onRenderWorld(e.partialTicks);
+            ModuleManager.chunkBorders.onRenderWorld(e.partialTicks);
         } catch (Throwable t) {
-            System.err.println("[FNC] Erro no timer de TNT: " + t);
+            System.err.println("[FNC] Erro ao desenhar no mundo: " + t);
+        }
+    }
+
+    @SubscribeEvent
+    public void onGuiOpen(GuiOpenEvent e) {
+        if (FNCMod.modules == null || e.gui == null) return;
+        // So troca as telas originais (nao mexe em telas de outros mods)
+        if (e.gui.getClass() == GuiMainMenu.class && ModuleManager.mainMenu.isEnabled()) {
+            e.gui = new FNCMainMenu();
+        } else if (e.gui.getClass() == GuiIngameMenu.class && ModuleManager.pauseMenu.isEnabled()) {
+            e.gui = new FNCPauseMenu();
         }
     }
 

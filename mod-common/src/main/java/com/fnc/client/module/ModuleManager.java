@@ -21,6 +21,13 @@ public class ModuleManager {
     public static VisualModules.Fullbright fullbright;
     public static VisualModules.NoFireOverlay noFire;
     public static VisualModules.NoPumpkin noPumpkin;
+    public static ExtraModules.Crosshair crosshair;
+    public static ExtraModules.Scoreboard scoreboard;
+    public static ExtraModules.TimeChanger timeChanger;
+    public static ExtraModules.WeatherChanger weather;
+    public static ExtraModules.ChunkBorders chunkBorders;
+    public static ExtraModules.MainMenu mainMenu;
+    public static ExtraModules.PauseMenu pauseMenu;
 
     private final List<Module> all = new ArrayList<Module>();
     private final List<HudModule> huds = new ArrayList<HudModule>();
@@ -34,6 +41,7 @@ public class ModuleManager {
         add(toggleSneak = new ToggleSneak());
         add(reach = new ReachDisplay());
         add(combo = new ComboCounter());
+        add(crosshair = new ExtraModules.Crosshair());
 
         add(new InfoHuds.Fps());
         add(new InfoHuds.Cps());
@@ -42,17 +50,31 @@ public class ModuleManager {
         add(new Keystrokes());
         add(new ArmorStatus());
         add(new PotionStatus());
+        add(new ExtraModules.Clock());
+        add(new ExtraModules.SessionTime());
+        add(new ExtraModules.Memory());
+        add(new ExtraModules.DayCounter());
 
         add(new BedwarsResources());
         add(tntTimer = new TntTimer());
         add(autoGG = new AutoGG());
+        add(new ExtraModules.TextHotkeys());
 
         add(new SoupCounter());
+        add(new ExtraModules.Saturation());
 
         add(fullbright = new VisualModules.Fullbright());
         add(noFire = new VisualModules.NoFireOverlay());
         add(noPumpkin = new VisualModules.NoPumpkin());
         add(new VisualModules.BackgroundFps());
+        add(timeChanger = new ExtraModules.TimeChanger());
+        add(weather = new ExtraModules.WeatherChanger());
+        add(new ExtraModules.Hitbox());
+        add(chunkBorders = new ExtraModules.ChunkBorders());
+
+        add(mainMenu = new ExtraModules.MainMenu());
+        add(pauseMenu = new ExtraModules.PauseMenu());
+        add(scoreboard = new ExtraModules.Scoreboard());
     }
 
     private void add(Module m) {
@@ -81,6 +103,11 @@ public class ModuleManager {
             FNCConfig.ModuleData d = cfg.module(m.id);
             if (!known) d.enabled = m.isDefaultEnabled();
             m.setEnabledSilently(d.enabled);
+            if (d.settings == null) d.settings = new java.util.HashMap<String, String>();
+            for (com.fnc.client.setting.Setting st : m.getSettings()) {
+                String v = d.settings.get(st.id);
+                if (v != null) st.load(v);
+            }
             if (m instanceof HudModule) {
                 HudModule h = (HudModule) m;
                 h.x = d.x;
@@ -95,6 +122,9 @@ public class ModuleManager {
     public void applyStartupState() {
         if (fullbright.isEnabled()) fullbright.onTick();
         else VisualModules.Fullbright.restore();
+        for (Module m : all) {
+            if (m instanceof ExtraModules.Hitbox && m.isEnabled()) com.fnc.client.compat.Compat.setHitboxes(true);
+        }
     }
 
     public void save() {
@@ -102,6 +132,8 @@ public class ModuleManager {
         for (Module m : all) {
             FNCConfig.ModuleData d = config.module(m.id);
             d.enabled = m.isEnabled();
+            if (d.settings == null) d.settings = new java.util.HashMap<String, String>();
+            for (com.fnc.client.setting.Setting st : m.getSettings()) d.settings.put(st.id, st.save());
             if (m instanceof HudModule) {
                 HudModule h = (HudModule) m;
                 d.x = h.x;

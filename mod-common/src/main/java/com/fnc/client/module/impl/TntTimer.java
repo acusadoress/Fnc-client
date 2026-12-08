@@ -1,5 +1,8 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import com.fnc.client.compat.Compat;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.Module;
@@ -36,5 +39,10 @@ public class TntTimer extends Module {
             int color = seconds > 2.5 ? 0x55FF55 : seconds > 1.0 ? 0xFFFF55 : 0xFF5555;
             Compat.drawWorldText(String.format(Locale.ROOT, "%.1fs", seconds), x, y + tnt.height + 0.6, z, color | 0xFF000000);
         }
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Blocks.tnt);
     }
 }

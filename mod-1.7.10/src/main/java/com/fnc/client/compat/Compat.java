@@ -1,6 +1,11 @@
 package com.fnc.client.compat;
 
+import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -119,6 +124,66 @@ public final class Compat {
         GL11.glDepthMask(true);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glPopMatrix();
+    }
+
+    public static int scaleFactor() {
+        return new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
+    }
+
+    public static int displayHeight() {
+        return mc.displayHeight;
+    }
+
+    /** Desenha uma imagem (ResourceLocation) esticada no retangulo. */
+    public static void drawTexture(ResourceLocation tex, int x, int y, int w, int h, float alpha) {
+        mc.getTextureManager().bindTexture(tex);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glColor4f(1f, 1f, 1f, alpha);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        t.addVertexWithUV(x, y + h, 0, 0, 1);
+        t.addVertexWithUV(x + w, y + h, 0, 1, 1);
+        t.addVertexWithUV(x + w, y, 0, 1, 0);
+        t.addVertexWithUV(x, y, 0, 0, 0);
+        t.draw();
+        resetColor();
+    }
+
+    public static void connectToServer(GuiScreen parent, String name, String address) {
+        FMLClientHandler.instance().connectToServer(parent, new ServerData(name, address));
+    }
+
+    public static void setHitboxes(boolean on) {
+        RenderManager.debugBoundingBox = on;
+    }
+
+    /** Na 1.7.10 o placar personalizado nao e suportado (mantem o HUD do Forge). */
+    public static void installIngameGui() {
+    }
+
+    /** Linhas 3D (pares de pontos x,y,z relativos a camera). */
+    public static void drawLines(double[] pts, int color, float width) {
+        GL11.glPushMatrix();
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(false);
+        GL11.glLineWidth(width);
+        GL11.glColor4f(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f, ((color >>> 24) & 255) / 255f);
+        GL11.glBegin(GL11.GL_LINES);
+        for (int i = 0; i + 2 < pts.length; i += 3) GL11.glVertex3d(pts[i], pts[i + 1], pts[i + 2]);
+        GL11.glEnd();
+        GL11.glLineWidth(1f);
+        GL11.glDepthMask(true);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1f, 1f, 1f, 1f);
         GL11.glPopMatrix();
     }
 }

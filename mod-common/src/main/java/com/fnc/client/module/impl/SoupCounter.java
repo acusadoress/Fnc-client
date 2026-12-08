@@ -61,4 +61,9 @@ public class SoupCounter extends ItemCounterHud {
         // Cogumelos = pares vermelho + marrom (cada par faz 1 sopa)
         return new int[]{soups, bowls, Math.min(reds, browns), cocoa};
     }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.mushroom_stew);
+    }
 }

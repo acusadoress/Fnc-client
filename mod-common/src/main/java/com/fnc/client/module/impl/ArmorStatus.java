@@ -1,5 +1,6 @@
 package com.fnc.client.module.impl;
 
+import net.minecraft.init.Blocks;
 import com.fnc.client.compat.Compat;
 import com.fnc.client.module.Category;
 import com.fnc.client.module.HudModule;
@@ -75,5 +76,10 @@ public class ArmorStatus extends HudModule {
     @Override
     public int defaultY(int w, int h) {
         return 96;
+    }
+
+    @Override
+    protected ItemStack createIcon() {
+        return new ItemStack(Items.diamond_chestplate);
     }
 }

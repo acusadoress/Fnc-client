@@ -5,6 +5,9 @@ import com.fnc.client.module.Category;
 import com.fnc.client.module.TextHudModule;
 import com.fnc.client.util.ClickCounter;
 import com.fnc.client.util.FpsCounter;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 
 /** HUDs simples de informacao: FPS, CPS, Ping, Coordenadas. */
@@ -21,6 +24,11 @@ public final class InfoHuds {
         }
 
         @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Items.redstone);
+        }
+
+        @Override
         protected String[] lines(boolean preview) {
             return new String[]{"FPS: " + FpsCounter.get()};
         }
@@ -29,6 +37,11 @@ public final class InfoHuds {
     public static class Cps extends TextHudModule {
         public Cps() {
             super("cps", "CPS", "Cliques por segundo", Category.HUD, true, 0, 1);
+        }
+
+        @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Items.arrow);
         }
 
         @Override
@@ -43,6 +56,11 @@ public final class InfoHuds {
         }
 
         @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Blocks.redstone_torch);
+        }
+
+        @Override
         protected String[] lines(boolean preview) {
             int p = Compat.getPing();
             return new String[]{"Ping: " + (p < 0 ? (preview ? "35" : "--") : String.valueOf(p)) + " ms"};
@@ -54,6 +72,11 @@ public final class InfoHuds {
 
         public Coords() {
             super("coords", "Coordenadas", "XYZ e direcao", Category.HUD, false, 0, 3);
+        }
+
+        @Override
+        protected ItemStack createIcon() {
+            return new ItemStack(Items.compass);
         }
 
         @Override
