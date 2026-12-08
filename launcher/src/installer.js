@@ -330,19 +330,39 @@ class Installer {
       : path.join(__dirname, '..', 'resources', 'splash');
     const logo = path.join(srcDir, 'logo.png');
     const blank = path.join(srcDir, 'blank.png');
-    if (!fs.existsSync(logo) || !fs.existsSync(blank)) return; // sem as imagens: usa a tela padrao
+    const cfgDir = path.join(this.p.instance, 'config');
+    const propsFile = path.join(cfgDir, 'splash.properties');
+    const stateFile = path.join(cfgDir, 'fnc-splash-state.json');
+    const SPLASH_VERSION = 2;
     try {
-      const zip = new AdmZip();
-      zip.addFile('pack.mcmeta', Buffer.from(JSON.stringify({ pack: { pack_format: 1, description: 'FNC Client splash' } })));
-      zip.addFile('assets/fnc/textures/logo.png', fs.readFileSync(logo));
-      zip.addFile('assets/fnc/textures/blank.png', fs.readFileSync(blank));
-      zip.writeZip(path.join(this.p.instance, 'fnc-splash.zip'));
-
-      const cfgDir = path.join(this.p.instance, 'config');
       fs.mkdirSync(cfgDir, { recursive: true });
+      let state = {};
+      try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { state = {}; }
+      if (state.version !== SPLASH_VERSION) state = { version: SPLASH_VERSION, writtenAt: 0, disabled: false };
+
+      // Se o jogo crashou na tela de carregamento depois da ultima vez, desliga ela
+      if (!state.disabled && state.writtenAt && this.splashCrashedSince(state.writtenAt)) state.disabled = true;
+
+      const hasImages = fs.existsSync(logo) && fs.existsSync(blank);
+      const enabled = hasImages && !state.disabled;
+      if (enabled) {
+        // O Forge 1.8.9 usa "resourcePackPath" como pasta OU arquivo: criamos os dois
+        const folder = path.join(this.p.instance, 'fnc-splash');
+        const tex = path.join(folder, 'assets', 'fnc', 'textures');
+        fs.mkdirSync(tex, { recursive: true });
+        fs.writeFileSync(path.join(folder, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 1, description: 'FNC Client splash' } }));
+        fs.copyFileSync(logo, path.join(tex, 'logo.png'));
+        fs.copyFileSync(blank, path.join(tex, 'blank.png'));
+        const zip = new AdmZip();
+        zip.addFile('pack.mcmeta', Buffer.from(JSON.stringify({ pack: { pack_format: 1, description: 'FNC Client splash' } })));
+        zip.addFile('assets/fnc/textures/logo.png', fs.readFileSync(logo));
+        zip.addFile('assets/fnc/textures/blank.png', fs.readFileSync(blank));
+        zip.writeZip(path.join(this.p.instance, 'fnc-splash.zip'));
+      }
+
       const props = [
         '# Tela de carregamento do FNC Client (gerado pelo launcher)',
-        'enabled=true',
+        `enabled=${enabled}`,
         'rotate=false',
         'showMemory=false',
         'logoOffset=0',
@@ -355,11 +375,32 @@ class Installer {
         'logoTexture=fnc:textures/logo.png',
         'forgeTexture=fnc:textures/blank.png',
       ];
-      fs.writeFileSync(path.join(cfgDir, 'splash.properties'), props.join('\n') + '\n', 'utf8');
+      if (!enabled) props.splice(1, props.length - 1, 'enabled=false');
+      fs.writeFileSync(propsFile, props.join('\n') + '\n', 'utf8');
+      state.writtenAt = Date.now();
+      fs.writeFileSync(stateFile, JSON.stringify(state));
     } catch (e) {
       // A tela de carregamento e so visual: nunca impede o jogo de abrir
-      this.status('Aviso: nao foi possivel criar a tela de carregamento (' + e.message + ')', 0.93);
+      try { fs.writeFileSync(propsFile, 'enabled=false\n', 'utf8'); } catch (_) { /* ignora */ }
+      this.status('Aviso: tela de carregamento desligada (' + e.message + ')', 0.93);
     }
+  }
+
+  /** Procura crash da tela de carregamento (SplashProgress) mais novo que "since". */
+  splashCrashedSince(since) {
+    const dir = path.join(this.p.instance, 'crash-reports');
+    try {
+      for (const f of fs.readdirSync(dir)) {
+        const file = path.join(dir, f);
+        const st = fs.statSync(file);
+        if (!st.isFile() || st.mtimeMs <= since) continue;
+        const txt = fs.readFileSync(file, 'utf8');
+        if (txt.includes('SplashProgress')) return true;
+      }
+    } catch (_) {
+      // sem pasta de crash: nada a fazer
+    }
+    return false;
   }
 
   /** Configuracoes otimizadas para FPS estavel (so na primeira vez). */
