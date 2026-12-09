@@ -29,7 +29,7 @@ public class FNCMod {
      * Depois de publicar o servidor (pasta "server" + README), cole aqui o link, ex:
      * "https://fnc-users.SEU-NOME.workers.dev"
      */
-    public static final String API_URL = "";
+    public static final String API_URL = "https://fnc-users.um71conta.workers.dev";
 
     public static final String KEY_CATEGORY = "FNC Client";
     public static KeyBinding keyMenu;
