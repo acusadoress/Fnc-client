@@ -28,7 +28,7 @@ public final class Compat {
     public static final String MC_VERSION = "1.8.9";
     /** 1.8.9 tem os ganchos de renderizacao (animacoes 1.7, motion blur, tela esticada). */
     public static final boolean SUPPORTS_RENDER_HOOKS = true;
-    private static final ResourceLocation FNC_TAG = new ResourceLocation("fncclient", "textures/gui/fnc_tag.png");
+    static final ResourceLocation FNC_TAG = new ResourceLocation("fncclient", "textures/gui/fnc_tag.png");
     private static final Minecraft mc = Minecraft.getMinecraft();
 
     private Compat() {
@@ -251,5 +251,29 @@ public final class Compat {
         GlStateManager.disableBlend();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
+    }
+
+    private static boolean armorInstalled;
+
+    /** Armadura vermelha ao tomar hit (1.7): troca a camada de armadura dos jogadores. */
+    public static void installArmorLayers() {
+        if (armorInstalled || mc.getRenderManager() == null) return;
+        armorInstalled = true;
+        try {
+            java.lang.reflect.Field f = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                    net.minecraft.client.renderer.entity.RendererLivingEntity.class, "layerRenderers", "field_177097_h");
+            f.setAccessible(true);
+            for (net.minecraft.client.renderer.entity.RenderPlayer rp : mc.getRenderManager().getSkinMap().values()) {
+                @SuppressWarnings("unchecked")
+                java.util.List<Object> layers = (java.util.List<Object>) f.get(rp);
+                for (int i = 0; i < layers.size(); i++) {
+                    if (layers.get(i).getClass() == net.minecraft.client.renderer.entity.layers.LayerBipedArmor.class) {
+                        layers.set(i, new FNCArmorLayer(rp));
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            System.err.println("[FNC] Armadura vermelha 1.7 desativada: " + t);
+        }
     }
 }

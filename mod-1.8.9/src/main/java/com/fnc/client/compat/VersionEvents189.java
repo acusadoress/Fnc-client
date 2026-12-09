@@ -39,9 +39,56 @@ public class VersionEvents189 {
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
     }
 
+    /**
+     * O Minecraft refaz a projecao antes de desenhar o ceu e o mundo (quando a distancia
+     * de renderizacao e 4+), o que apagava o efeito. Por isso esticamos de novo no evento
+     * de neblina do terreno (fogMode 0), que vem logo depois disso.
+     */
+    private boolean stretchPending;
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onCamera(EntityViewRenderEvent.CameraSetup e) {
         applyStretch();
+        stretchPending = mc.gameSettings.renderDistanceChunks >= 4;
+        smoothSneak(e);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onFog(EntityViewRenderEvent.RenderFogEvent e) {
+        if (stretchPending && e.fogMode == 0) {
+            stretchPending = false;
+            applyStretch();
+        }
+    }
+
+    // ---------------- Agachar suave (animacao 1.7) ----------------
+    private float shownEye = -1f;
+    private long lastEyeNanos;
+
+    private void smoothSneak(EntityViewRenderEvent.CameraSetup e) {
+        com.fnc.client.module.impl.RenderModules.OldAnimations cfg = ModuleManager.oldAnimations;
+        if (cfg == null || !cfg.isEnabled() || !cfg.smoothSneak.get() || mc.thePlayer == null
+                || e.entity != mc.thePlayer || mc.gameSettings.thirdPersonView != 0) {
+            shownEye = -1f;
+            return;
+        }
+        float target = mc.thePlayer.getEyeHeight();
+        long now = System.nanoTime();
+        float dt = lastEyeNanos == 0 ? 0f : Math.min(0.1f, (now - lastEyeNanos) / 1.0e9f);
+        lastEyeNanos = now;
+        if (shownEye < 0f || Math.abs(target - shownEye) > 0.5f) shownEye = target;
+        // aproxima a altura da camera do valor real em ~0.1 s
+        shownEye += (target - shownEye) * Math.min(1f, dt * 14f);
+        float offset = target - shownEye;
+        if (Math.abs(offset) < 0.0005f) return;
+        // aplica as rotacoes aqui e desloca no eixo Y do mundo (o vanilla depois faz translate(0,-eye,0))
+        GlStateManager.rotate(e.roll, 0.0F, 0.0F, 1.0F);
+        GlStateManager.rotate(e.pitch, 1.0F, 0.0F, 0.0F);
+        GlStateManager.rotate(e.yaw, 0.0F, 1.0F, 0.0F);
+        GlStateManager.translate(0.0F, offset, 0.0F);
+        e.roll = 0f;
+        e.pitch = 0f;
+        e.yaw = 0f;
     }
 
     private int savedClouds = -1;

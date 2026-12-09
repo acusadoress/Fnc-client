@@ -24,6 +24,15 @@ public class FNCIngameGui extends GuiIngameForge {
 
     public FNCIngameGui(Minecraft mc) {
         super(mc);
+        // Troca a lista do TAB pela nossa (com o icone FNC). Se falhar, fica a original.
+        try {
+            java.lang.reflect.Field f = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                    net.minecraft.client.gui.GuiIngame.class, "overlayPlayerList", "field_175196_v");
+            f.setAccessible(true);
+            f.set(this, new FNCTabOverlay(mc, this));
+        } catch (Throwable t) {
+            System.err.println("[FNC] Icone no TAB desativado: " + t);
+        }
     }
 
     @Override

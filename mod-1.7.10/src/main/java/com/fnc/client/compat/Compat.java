@@ -241,4 +241,8 @@ public final class Compat {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPopMatrix();
     }
+
+    /** Na 1.7.10 a armadura ja fica vermelha (comportamento original). */
+    public static void installArmorLayers() {
+    }
 }
