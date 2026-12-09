@@ -1,0 +1,134 @@
+package com.fnc.client.compat;
+
+import com.fnc.client.FNCMod;
+import com.fnc.client.module.ModuleManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.shader.ShaderGroup;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.client.event.MouseEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.lwjgl.opengl.GL11;
+
+/** Eventos que so existem na 1.8.9: tela esticada, animacoes 1.7 e motion blur. */
+public class VersionEvents189 {
+    private final Minecraft mc = Minecraft.getMinecraft();
+
+    // ---------------- Tela esticada ----------------
+
+    /** Quanto esticar na horizontal (1 = normal). */
+    private float stretch() {
+        if (FNCMod.modules == null || !ModuleManager.aspectRatio.isEnabled() || mc.displayHeight <= 0) return 1f;
+        double screen = mc.displayWidth / (double) mc.displayHeight;
+        double target = ModuleManager.aspectRatio.target();
+        if (target <= 0.5 || Math.abs(screen - target) < 0.001) return 1f;
+        return (float) (screen / target);
+    }
+
+    private void applyStretch() {
+        float sx = stretch();
+        if (sx == 1f) return;
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
+        GlStateManager.scale(sx, 1f, 1f);
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onCamera(EntityViewRenderEvent.CameraSetup e) {
+        applyStretch();
+    }
+
+    private int savedClouds = -1;
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent e) {
+        // As nuvens usam outra projecao e ficariam tortas com a tela esticada: escondemos durante o frame
+        if (e.phase == TickEvent.Phase.START) {
+            if (stretch() != 1f && mc.gameSettings != null) {
+                savedClouds = mc.gameSettings.clouds;
+                mc.gameSettings.clouds = 0;
+            }
+        } else if (savedClouds >= 0) {
+            mc.gameSettings.clouds = savedClouds;
+            savedClouds = -1;
+        }
+    }
+
+    // ---------------- Mao (tela esticada + animacoes 1.7) ----------------
+
+    @SubscribeEvent
+    public void onRenderHand(RenderHandEvent e) {
+        if (FNCMod.modules == null) return;
+        applyStretch();
+        if (OldAnimations189.render(e.partialTicks)) e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void onMouse(MouseEvent e) {
+        if (FNCMod.modules != null && e.button == 0 && e.buttonstate) OldAnimations189.localSwing();
+    }
+
+    // ---------------- Motion blur ----------------
+    private static ShaderGroup blur;
+    private static int blurLevel = -1, blurW, blurH;
+
+    static void disposeBlur() {
+        if (blur != null) {
+            try {
+                blur.deleteShaderGroup();
+            } catch (Throwable ignored) {
+            }
+            blur = null;
+        }
+        blurLevel = -1;
+    }
+
+    @SubscribeEvent
+    public void onOverlayPre(RenderGameOverlayEvent.Pre e) {
+        if (e.type != RenderGameOverlayEvent.ElementType.ALL || FNCMod.modules == null) return;
+        if (!ModuleManager.motionBlur.isEnabled() || !OpenGlHelper.shadersSupported || !OpenGlHelper.isFramebufferEnabled()) {
+            if (blur != null) disposeBlur();
+            return;
+        }
+        try {
+            int level = ModuleManager.motionBlur.amount.getInt();
+            if (blur == null || level != blurLevel) {
+                disposeBlur();
+                blur = new ShaderGroup(mc.getTextureManager(), mc.getResourceManager(), mc.getFramebuffer(),
+                        new ResourceLocation("fncclient", "shaders/post/motionblur_" + level + ".json"));
+                blurLevel = level;
+                blurW = blurH = -1;
+            }
+            if (blurW != mc.displayWidth || blurH != mc.displayHeight) {
+                blur.createBindFramebuffers(mc.displayWidth, mc.displayHeight);
+                blurW = mc.displayWidth;
+                blurH = mc.displayHeight;
+            }
+            GlStateManager.matrixMode(GL11.GL_TEXTURE);
+            GlStateManager.pushMatrix();
+            GlStateManager.loadIdentity();
+            blur.loadShaderGroup(e.partialTicks);
+            GlStateManager.matrixMode(GL11.GL_TEXTURE);
+            GlStateManager.popMatrix();
+        } catch (Throwable t) {
+            System.err.println("[FNC] Motion blur desligado por erro: " + t);
+            disposeBlur();
+            ModuleManager.motionBlur.setEnabled(false);
+        } finally {
+            // volta para a tela normal do HUD
+            mc.getFramebuffer().bindFramebuffer(true);
+            mc.entityRenderer.setupOverlayRendering();
+            GlStateManager.enableBlend();
+            GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            GlStateManager.enableAlpha();
+            GlStateManager.enableTexture2D();
+            GlStateManager.color(1f, 1f, 1f, 1f);
+        }
+    }
+}

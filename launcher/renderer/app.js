@@ -141,6 +141,7 @@
     state.accounts = r.accounts;
     state.active = r.active;
     renderAccounts();
+    refreshCapes();
   }
 
   function renderAccounts() {
@@ -256,6 +257,87 @@
     if (!window.confirm(`Remover a conta ${a.name} do FNC Client?`)) return;
     await fnc.removeAccount(a.uuid);
     await refreshAccounts();
+  }
+
+  function showLoginChoice() {
+    $('#modal-login').classList.remove('hidden');
+  }
+
+  // ---------- Login por link (codigo) ----------
+  let deviceUrl = 'https://www.microsoft.com/link';
+  let deviceCode = '';
+  async function startDeviceLogin() {
+    $('#modal-login').classList.add('hidden');
+    $('#modal-device').classList.remove('hidden');
+    $('#device-code').textContent = '--------';
+    $('#device-status').textContent = 'Gerando código...';
+    const r = await fnc.deviceLoginStart();
+    if (!r.ok) {
+      $('#device-status').textContent = 'Erro: ' + r.error;
+      return;
+    }
+    deviceUrl = r.verificationUri;
+    deviceCode = r.userCode;
+    $('#device-code').textContent = r.userCode;
+    $('#device-url').textContent = r.verificationUri.replace(/^https:\/\/(www\.)?/, '');
+    $('#device-status').textContent = `Aguardando você entrar... (o código vale ${Math.round(r.expiresIn / 60)} minutos)`;
+  }
+
+  function closeDeviceLogin() {
+    $('#modal-device').classList.add('hidden');
+    fnc.deviceLoginCancel();
+  }
+
+  // ---------- Capas ----------
+  async function refreshCapes() {
+    const targets = [$('#capes-page'), $('#capes-home')];
+    if (!activeAccount()) {
+      targets.forEach((t) => { t.innerHTML = '<div class="empty">Adicione uma conta para ver suas capas.</div>'; });
+      return;
+    }
+    const r = await fnc.listCapes();
+    targets.forEach((t) => { t.textContent = ''; });
+    if (!r.ok) {
+      targets.forEach((t) => { t.innerHTML = '<div class="empty"></div>'; t.firstChild.textContent = r.error; });
+      return;
+    }
+    if (!r.capes.length) {
+      targets.forEach((t) => { t.innerHTML = '<div class="empty">Sua conta não tem nenhuma capa.</div>'; });
+      return;
+    }
+    const anyActive = r.capes.some((c) => c.active);
+    for (const t of targets) {
+      t.appendChild(capeCard(null, 'Nenhuma', '', !anyActive));
+      for (const c of r.capes) t.appendChild(capeCard(c.id, c.alias, c.url, c.active));
+    }
+  }
+
+  function capeCard(id, label, url, active) {
+    const el = document.createElement('div');
+    el.className = 'cape' + (active ? ' active' : '');
+    const img = document.createElement('div');
+    if (url) {
+      img.className = 'front';
+      img.style.backgroundImage = `url("${url}")`;
+    } else {
+      img.className = 'none';
+      img.textContent = '×';
+    }
+    const name = document.createElement('span');
+    name.textContent = label;
+    el.append(img, name);
+    el.title = active ? 'Capa em uso' : 'Clique para usar';
+    el.onclick = async () => {
+      if (active) return;
+      const r = await fnc.setCape(id);
+      if (r.ok) {
+        toast(id ? `Capa "${label}" ativada!` : 'Capa escondida.', 'ok');
+        refreshCapes();
+      } else {
+        toast(r.error, 'err');
+      }
+    };
+    return el;
   }
 
   let adding = false;
@@ -441,8 +523,32 @@
         $$('.tabpage').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + t.dataset.tab));
       };
     });
-    $('#btn-add-mini').onclick = addAccount;
+    $('#btn-add-mini').onclick = showLoginChoice;
     $('#btn-add-account').onclick = addAccount;
+    $('#btn-add-link').onclick = startDeviceLogin;
+    $('#choice-window').onclick = () => { $('#modal-login').classList.add('hidden'); addAccount(); };
+    $('#choice-link').onclick = startDeviceLogin;
+    $('#btn-login-close').onclick = () => $('#modal-login').classList.add('hidden');
+    $('#btn-device-close').onclick = closeDeviceLogin;
+    $('#btn-device-open').onclick = () => fnc.openLink(deviceUrl);
+    $('#btn-device-copy').onclick = async () => {
+      if (!deviceCode) return;
+      try {
+        await navigator.clipboard.writeText(deviceCode);
+        toast('Código copiado!', 'ok');
+      } catch (_) {
+        toast('Não consegui copiar, digite o código manualmente.', 'err');
+      }
+    };
+    fnc.onDeviceLoginDone(async (d) => {
+      if (d.ok) {
+        $('#modal-device').classList.add('hidden');
+        toast(`Bem-vindo, ${d.account.name}!`, 'ok');
+        await refreshAccounts();
+      } else {
+        $('#device-status').textContent = 'Erro: ' + d.error;
+      }
+    });
     document.addEventListener('click', closeDropdowns);
 
     $('#set-ram').oninput = (e) => { $('#ram-label').textContent = e.target.value + ' MB'; };

@@ -89,8 +89,32 @@ public class Perspective extends Module {
         patched.prevRotationPitch = camPitch;
     }
 
+    private float camPitchSaved, camPrevPitchSaved;
+    private boolean modelPatched;
+
+    /**
+     * Antes de desenhar o NOSSO boneco: devolve a inclinacao real da cabeca
+     * (senao a cabeca do personagem acompanharia a camera do freelook).
+     */
+    public void onRenderPlayerPre(EntityPlayer p) {
+        if (patched == null || p != patched || modelPatched) return;
+        camPitchSaved = p.rotationPitch;
+        camPrevPitchSaved = p.prevRotationPitch;
+        p.rotationPitch = realPitch;
+        p.prevRotationPitch = realPrevPitch;
+        modelPatched = true;
+    }
+
+    public void onRenderPlayerPost(EntityPlayer p) {
+        if (!modelPatched || p != patched) return;
+        p.rotationPitch = camPitchSaved;
+        p.prevRotationPitch = camPrevPitchSaved;
+        modelPatched = false;
+    }
+
     public void postRender(float partialTicks) {
         if (patched == null) return;
+        if (modelPatched) onRenderPlayerPost(patched);
         float dYaw = patched.rotationYaw - camYaw;
         float dPitch = patched.rotationPitch - camPitch;
         camYaw += invertYaw.get() ? -dYaw : dYaw;

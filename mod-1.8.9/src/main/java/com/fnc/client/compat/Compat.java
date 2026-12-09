@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.scoreboard.Team;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.common.MinecraftForge;
@@ -25,6 +26,9 @@ import net.minecraftforge.common.MinecraftForge;
 /** Camada de compatibilidade - Minecraft 1.8.9 / Forge 11.15.1.2318 */
 public final class Compat {
     public static final String MC_VERSION = "1.8.9";
+    /** 1.8.9 tem os ganchos de renderizacao (animacoes 1.7, motion blur, tela esticada). */
+    public static final boolean SUPPORTS_RENDER_HOOKS = true;
+    private static final ResourceLocation FNC_TAG = new ResourceLocation("fncclient", "textures/gui/fnc_tag.png");
     private static final Minecraft mc = Minecraft.getMinecraft();
 
     private Compat() {
@@ -174,6 +178,78 @@ public final class Compat {
         GlStateManager.disableBlend();
         GlStateManager.enableTexture2D();
         GlStateManager.color(1f, 1f, 1f, 1f);
+        GlStateManager.popMatrix();
+    }
+
+    public static void registerVersionEvents() {
+        MinecraftForge.EVENT_BUS.register(new VersionEvents189());
+    }
+
+    public static void disposeMotionBlur() {
+        VersionEvents189.disposeBlur();
+    }
+
+    public static String playerName(EntityPlayer p) {
+        return p.getName();
+    }
+
+    /** Mesmas regras do Minecraft para mostrar o nome (times, invisivel, distancia). */
+    private static boolean nameVisible(EntityPlayer p) {
+        if (p == mc.thePlayer) return true;
+        if (p.isInvisibleToPlayer(mc.thePlayer) || p.riddenByEntity != null) return false;
+        Team t = p.getTeam();
+        Team mine = mc.thePlayer.getTeam();
+        if (t != null) {
+            Team.EnumVisible v = t.getNameTagVisibility();
+            if (v == Team.EnumVisible.NEVER) return false;
+            if (v == Team.EnumVisible.HIDE_FOR_OTHER_TEAMS && (mine == null || !t.isSameTeam(mine))) return false;
+            if (v == Team.EnumVisible.HIDE_FOR_OWN_TEAM && mine != null && t.isSameTeam(mine)) return false;
+        }
+        Entity view = mc.getRenderViewEntity();
+        double d = view == null ? 0 : p.getDistanceSqToEntity(view);
+        float max = p.isSneaking() ? 32f : 64f;
+        return d < max * max;
+    }
+
+    /** Desenha o icone FNC a esquerda do nome do jogador (x,y,z relativos a camera). */
+    public static void drawNametagIcon(EntityPlayer p, double x, double y, double z) {
+        if (!nameVisible(p)) return;
+        boolean self = p == mc.thePlayer;
+        RenderManager rm = mc.getRenderManager();
+        FontRenderer fr = mc.fontRendererObj;
+        String name = p.getDisplayName().getFormattedText();
+        int half = fr.getStringWidth(name) / 2;
+        float scale = 0.016666668F * 1.6F;
+        double yy = y + p.height + 0.5F;
+        // Placar "abaixo do nome" empurra o nome para cima
+        if (!self && mc.theWorld.getScoreboard().getObjectiveInDisplaySlot(2) != null
+                && p.getDistanceSqToEntity(mc.getRenderViewEntity()) < 100) {
+            yy += fr.FONT_HEIGHT * 1.15F * scale;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) yy, (float) z);
+        GL11.glNormal3f(0.0F, 1.0F, 0.0F);
+        GlStateManager.rotate(-rm.playerViewY, 0.0F, 1.0F, 0.0F);
+        GlStateManager.rotate(rm.playerViewX, 1.0F, 0.0F, 0.0F);
+        GlStateManager.scale(-scale, -scale, scale);
+        if (p.isSneaking()) GlStateManager.translate(0.0F, 9.374999F, 0.0F);
+        GlStateManager.disableLighting();
+        GlStateManager.depthMask(false);
+        GlStateManager.disableDepth();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        int iconW = 16;
+        int ix = -half - 2 - iconW;
+        Gui.drawRect(ix - 1, -1, -half - 1, 8, 0x40000000);
+        if (self) Gui.drawRect(-half - 1, -1, half + 1, 8, 0x40000000);
+        GlStateManager.enableTexture2D();
+        drawTexture(FNC_TAG, ix, 0, iconW, 8, p.isSneaking() ? 0.5f : 1f);
+        if (self) fr.drawString(name, -half, 0, 0xFFFFFFFF);
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableLighting();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.popMatrix();
     }
 }

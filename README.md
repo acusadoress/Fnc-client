@@ -23,7 +23,8 @@ O instalador sai em `launcher\dist\`.
 1. Abra o FNC Client → **Trocar Conta → Adicionar Conta Microsoft** (login na página oficial da Microsoft).
 2. Escolha **1.8.9** ou **1.7.10** e clique em **INICIAR**.
    Na primeira vez ele baixa o Minecraft, o Forge e o Java 8 sozinho (uns 300 MB).
-3. No jogo, aperte **Shift direito** para abrir o menu do FNC (ligar/desligar mods e **Editar HUD**).
+3. No jogo, aperte **Shift direito**: aparece o logo do FNC com o botão **MODS** e você pode arrastar os HUDs na tela.
+   Em **MODS** cada mod tem **HABILITADO/DESABILITADO** e **OPÇÕES**. No menu do jogo (ESC) também tem o botão **FNC Options...**.
 
 | Tecla | Função |
 |---|---|
@@ -40,10 +41,25 @@ As teclas podem ser trocadas em Opções → Controles → "FNC Client".
 - **HUD:** FPS, CPS, Ping, Coordenadas, Keystrokes, Armor Status, Potion Status
 - **BedWars (Mush / KaizenMC):** contador de ferro/ouro/diamante/esmeralda/lã, timer em cima da TNT, Auto GG
 - **HG:** contador de sopas e recraft (potes, cogumelos, cacau)
-- **Visual / FPS:** Fullbright, sem fogo na tela, sem abóbora na tela, FPS limitado quando o jogo está minimizado
+- **Visual / FPS:** Fullbright, sem fogo na tela, sem abóbora na tela, FPS limitado quando o jogo está minimizado, Alterador de Tempo, Alterador de Clima, Hitbox, Bordas de Chunk
+- **Extras:** Mira personalizada, Relógio, Tempo de Jogo, Uso de Memória, Contador de Dias, Saturação, Teclas de Atalho de Texto
+- **Novos:** Animações 1.7 (block-hit, arco, comer — na 1.8.9), Motion Blur, Tela Esticada (4:3, 5:4, 3:2, 16:10 ou personalizada), Alterador de Tempo com Dia/Noite, Alterador de Clima (sol, chuva, tempestade), ícone **FNC** no nome de quem usa o client
+- **Interface:** menu principal do FNC (com botões Mush e KaizenMC), menu do jogo transparente, placar personalizável (esconder números vermelhos, escala — só na 1.8.9), tela de carregamento preta com o logo FNC
 - **Launcher:** entrar direto no Mush (`jogar.mush.com.br`) ou KaizenMC (`kaizenmc.gg`), configuração gráfica otimizada no primeiro uso, Java com G1GC ajustado, prioridade alta no Windows, troca de skin da conta.
 
 Sem cosméticos (capas, chapéus), como pedido. Nenhum mod dá vantagem proibida: o Reach Display só **mostra** a distância, e o Perspective recalcula a mira com a rotação real do personagem.
+
+## Ícone FNC no nome
+
+O ícone aparece no nome de quem também está com o FNC aberto (só quem usa o FNC vê).
+Para funcionar entre jogadores diferentes é preciso colocar no ar o servidor da pasta `server`
+(grátis no Cloudflare). O passo a passo está em `server/LEIA-ME.md`. Sem ele, só o seu próprio ícone aparece (no F5).
+
+## Login
+
+Na aba **Trocar Conta** dá para entrar de dois jeitos: pela janela da Microsoft ou **com link**
+(abre microsoft.com/link em qualquer aparelho e digita o código que o launcher mostra).
+Em **Troca de Skin** aparecem as capas oficiais que a sua conta já tem, para escolher qual usar.
 
 ## Auto GG
 

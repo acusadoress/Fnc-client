@@ -119,14 +119,76 @@ async function msTokenFromCode(code) {
   });
 }
 
-async function msTokenFromRefresh(refreshToken) {
-  return postForm('https://login.live.com/oauth20_token.srf', {
-    client_id: CLIENT_ID,
-    refresh_token: refreshToken,
-    grant_type: 'refresh_token',
-    redirect_uri: REDIRECT_URI,
-    scope: SCOPE,
-  });
+async function msTokenFromRefresh(refreshToken, clientId) {
+  const cid = clientId || CLIENT_ID;
+  const form = { client_id: cid, refresh_token: refreshToken, grant_type: 'refresh_token', scope: SCOPE };
+  if (cid === CLIENT_ID) form.redirect_uri = REDIRECT_URI; // so o login por janela usa redirect
+  return postForm('https://login.live.com/oauth20_token.srf', form);
+}
+
+// ---------------- Login por link (codigo de dispositivo) ----------------
+// O jogador abre microsoft.com/link em qualquer aparelho e digita o codigo.
+const DEVICE_CLIENT_IDS = [CLIENT_ID, '00000000441cc96b'];
+
+function sleep(ms) {
+  return new Promise((res) => setTimeout(res, ms));
+}
+
+async function postFormRaw(url, form) {
+  const res = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form).toString(),
+  }, 30000);
+  const json = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, json };
+}
+
+/** Pede um codigo para entrar pelo link. */
+async function startDeviceLogin() {
+  let last = null;
+  for (const cid of DEVICE_CLIENT_IDS) {
+    const r = await postFormRaw('https://login.live.com/oauth20_connect.srf', {
+      client_id: cid, scope: SCOPE, response_type: 'device_code',
+    });
+    if (r.ok && r.json.device_code && r.json.user_code) {
+      return {
+        clientId: cid,
+        deviceCode: r.json.device_code,
+        userCode: r.json.user_code,
+        verificationUri: r.json.verification_uri || 'https://www.microsoft.com/link',
+        interval: Math.max(2, Number(r.json.interval) || 5),
+        expiresAt: Date.now() + (Number(r.json.expires_in) || 900) * 1000,
+      };
+    }
+    last = r.json.error_description || r.json.error || `HTTP ${r.status}`;
+  }
+  throw new Error('Nao foi possivel gerar o codigo de login: ' + last);
+}
+
+/** Espera o jogador digitar o codigo no site e termina o login. */
+async function finishDeviceLogin(session, isCancelled) {
+  let interval = session.interval;
+  while (Date.now() < session.expiresAt) {
+    await sleep(interval * 1000);
+    if (isCancelled && isCancelled()) throw new Error('Login cancelado.');
+    const r = await postFormRaw('https://login.live.com/oauth20_token.srf', {
+      client_id: session.clientId,
+      device_code: session.deviceCode,
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+    });
+    if (r.ok && r.json.access_token) {
+      const mc = await minecraftFromMs(r.json.access_token);
+      return Object.assign(mc, { msRefreshToken: r.json.refresh_token, msClientId: session.clientId });
+    }
+    const err = r.json.error;
+    if (err === 'authorization_pending') continue;
+    if (err === 'slow_down') { interval += 5; continue; }
+    if (err === 'authorization_declined') throw new Error('Login recusado na pagina da Microsoft.');
+    if (err === 'expired_token' || err === 'bad_verification_code') break;
+    throw new Error(r.json.error_description || err || `Erro HTTP ${r.status} no login`);
+  }
+  throw new Error('O codigo expirou. Clique em "Entrar com link" de novo.');
 }
 
 /** Do token Microsoft ate o perfil do Minecraft. */
@@ -139,6 +201,7 @@ async function minecraftFromMs(msAccessToken) {
   });
   let xbl = await xblRequest(msAccessToken);
   if (!xbl.ok || !xbl.json.Token) xbl = await xblRequest('d=' + msAccessToken);
+  if (!xbl.ok || !xbl.json.Token) xbl = await xblRequest('t=' + msAccessToken);
   if (!xbl.ok || !xbl.json.Token) throw new Error(`Falha no Xbox Live (HTTP ${xbl.status}).`);
   const uhs = xbl.json.DisplayClaims && xbl.json.DisplayClaims.xui && xbl.json.DisplayClaims.xui[0]
     ? xbl.json.DisplayClaims.xui[0].uhs : null;
@@ -194,12 +257,45 @@ async function ensureValid(account) {
   if (!account.msRefreshToken) throw new Error('Sessao expirada. Remova a conta e entre novamente.');
   let ms;
   try {
-    ms = await msTokenFromRefresh(account.msRefreshToken);
+    ms = await msTokenFromRefresh(account.msRefreshToken, account.msClientId);
   } catch (e) {
     throw new Error('Sessao da Microsoft expirada. Remova e adicione a conta novamente. (' + e.message + ')');
   }
   const mc = await minecraftFromMs(ms.access_token);
   return Object.assign({}, account, mc, { msRefreshToken: ms.refresh_token || account.msRefreshToken });
+}
+
+// ---------------- Capas (so as que a conta ja tem) ----------------
+async function getProfile(accessToken) {
+  const res = await fetchWithTimeout('https://api.minecraftservices.com/minecraft/profile', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }, 30000);
+  if (!res.ok) throw new Error(`Nao foi possivel ler o perfil (HTTP ${res.status}).`);
+  return res.json();
+}
+
+async function listCapes(accessToken) {
+  const p = await getProfile(accessToken);
+  return (p.capes || []).map((c) => ({
+    id: c.id,
+    alias: c.alias || 'Capa',
+    url: String(c.url || '').replace(/^http:/, 'https:'),
+    active: c.state === 'ACTIVE',
+  }));
+}
+
+/** capeId = null para esconder a capa. */
+async function setCape(accessToken, capeId) {
+  const url = 'https://api.minecraftservices.com/minecraft/profile/capes/active';
+  const res = capeId
+    ? await fetchWithTimeout(url, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ capeId }),
+    }, 30000)
+    : await fetchWithTimeout(url, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } }, 30000);
+  if (!res.ok) throw new Error(`A Mojang recusou a troca de capa (HTTP ${res.status}).`);
+  return true;
 }
 
 /** Troca a skin da conta (PNG 64x64 ou 64x32). variant: 'classic' | 'slim' */
@@ -220,4 +316,4 @@ async function uploadSkin(accessToken, pngBytes, variant) {
   return true;
 }
 
-module.exports = { loginInteractive, ensureValid, uploadSkin };
+module.exports = { loginInteractive, ensureValid, uploadSkin, startDeviceLogin, finishDeviceLogin, listCapes, setCape };

@@ -221,13 +221,27 @@ public final class ExtraModules {
     // Alterador de tempo e clima (so visual, no seu cliente)
     // =====================================================================
     public static class TimeChanger extends Module {
+        private final ModeSetting period;
         private final SliderSetting hour;
         private World patched;
         private long savedTime;
 
         public TimeChanger() {
-            super("time_changer", "Alterador de Tempo", "Escolha a hora do dia (so visual)", Category.VISUAL, false);
-            hour = add(new SliderSetting("hour", "Hora", 12, 0, 24, 0.5, "h"));
+            super("time_changer", "Alterador de Tempo", "Deixe sempre de dia ou de noite (so visual)", Category.VISUAL, false);
+            period = add(new ModeSetting("period", "Período", 0, "Dia", "Manhã", "Tarde", "Pôr do sol", "Noite", "Hora personalizada"));
+            hour = add(new SliderSetting("hour", "Hora personalizada", 12, 0, 24, 0.5, "h"));
+        }
+
+        private double currentHour() {
+            // 0h = meia-noite, 12h = meio-dia
+            switch (period.getIndex()) {
+                case 0: return 12;    // Dia
+                case 1: return 7;     // Manha
+                case 2: return 15;    // Tarde
+                case 3: return 18.5;  // Por do sol
+                case 4: return 0;     // Noite
+                default: return hour.get();
+            }
         }
 
         @Override
@@ -240,7 +254,7 @@ public final class ExtraModules {
             patched = mc.theWorld;
             savedTime = patched.getWorldTime();
             // 6h = tick 0, 12h = 6000, 18h = 12000, 0h = 18000
-            long ticks = ((long) Math.round(hour.get() * 1000.0) + 18000L) % 24000L;
+            long ticks = ((long) Math.round(currentHour() * 1000.0) + 18000L) % 24000L;
             long base = savedTime - (savedTime % 24000L);
             // Direto no WorldInfo: o setWorldTime do WorldClient mexe na regra doDaylightCycle
             patched.getWorldInfo().setWorldTime(base + ticks);
@@ -255,11 +269,13 @@ public final class ExtraModules {
     }
 
     public static class WeatherChanger extends Module {
+        private final ModeSetting weatherMode;
         private World patched;
         private float rain, prevRain, thunder, prevThunder;
 
         public WeatherChanger() {
-            super("weather", "Alterador de Clima", "Remove a chuva da tela (so visual)", Category.VISUAL, false);
+            super("weather", "Alterador de Clima", "Escolha sol, chuva ou tempestade (so visual)", Category.VISUAL, false);
+            weatherMode = add(new ModeSetting("mode", "Clima", 0, "Sol (sem chuva)", "Chuva", "Tempestade"));
         }
 
         @Override
@@ -275,10 +291,13 @@ public final class ExtraModules {
             prevRain = w.prevRainingStrength;
             thunder = w.thunderingStrength;
             prevThunder = w.prevThunderingStrength;
-            w.rainingStrength = 0;
-            w.prevRainingStrength = 0;
-            w.thunderingStrength = 0;
-            w.prevThunderingStrength = 0;
+            int m = weatherMode.getIndex();
+            float r = m == 0 ? 0f : 1f;
+            float t = m == 2 ? 1f : 0f;
+            w.rainingStrength = r;
+            w.prevRainingStrength = r;
+            w.thunderingStrength = t;
+            w.prevThunderingStrength = t;
         }
 
         public void postRender() {

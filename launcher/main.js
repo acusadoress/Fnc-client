@@ -124,6 +124,52 @@ ipcMain.handle('accounts:add', async () => {
   }
 });
 
+// Login por link (codigo): o jogador abre microsoft.com/link e digita o codigo
+let deviceLogin = null; // { cancelled }
+ipcMain.handle('accounts:deviceStart', async () => {
+  if (deviceLogin) deviceLogin.cancelled = true;
+  const ctl = { cancelled: false };
+  deviceLogin = ctl;
+  let session;
+  try {
+    session = await auth.startDeviceLogin();
+  } catch (e) {
+    deviceLogin = null;
+    return { ok: false, error: e.message };
+  }
+  auth.finishDeviceLogin(session, () => ctl.cancelled)
+    .then((acc) => {
+      if (ctl.cancelled) return;
+      store.upsertAccount(acc);
+      store.setActiveAccount(acc.uuid);
+      send('accounts:deviceDone', { ok: true, account: { uuid: acc.uuid, name: acc.name } });
+    })
+    .catch((e) => {
+      if (!ctl.cancelled) send('accounts:deviceDone', { ok: false, error: e.message });
+    })
+    .finally(() => {
+      if (deviceLogin === ctl) deviceLogin = null;
+    });
+  return {
+    ok: true,
+    userCode: session.userCode,
+    verificationUri: session.verificationUri,
+    expiresIn: Math.round((session.expiresAt - Date.now()) / 1000),
+  };
+});
+
+ipcMain.handle('accounts:deviceCancel', () => {
+  if (deviceLogin) deviceLogin.cancelled = true;
+  deviceLogin = null;
+  return true;
+});
+
+ipcMain.handle('link:open', (_e, url) => {
+  // So abre links da Microsoft (login)
+  if (/^https:\/\/(www\.)?(microsoft\.com|login\.live\.com|aka\.ms)(\/|$)/.test(String(url))) shell.openExternal(url);
+  return true;
+});
+
 ipcMain.handle('accounts:remove', (_e, uuid) => {
   store.removeAccount(uuid);
   return true;
@@ -156,6 +202,26 @@ ipcMain.handle('skin:upload', async (_e, { bytes, variant }) => {
     if (w !== 64 || (h !== 64 && h !== 32)) throw new Error(`A skin precisa ter 64x64 ou 64x32 pixels (essa tem ${w}x${h}).`);
     const acc = await activeAccountFresh();
     await auth.uploadSkin(acc.mcAccessToken, buf, variant);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+// ---------- Capas (so as que a conta possui) ----------
+ipcMain.handle('capes:list', async () => {
+  try {
+    const acc = await activeAccountFresh();
+    return { ok: true, capes: await auth.listCapes(acc.mcAccessToken) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('capes:set', async (_e, capeId) => {
+  try {
+    const acc = await activeAccountFresh();
+    await auth.setCape(acc.mcAccessToken, capeId || null);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e.message };

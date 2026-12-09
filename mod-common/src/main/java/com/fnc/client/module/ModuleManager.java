@@ -28,6 +28,10 @@ public class ModuleManager {
     public static ExtraModules.ChunkBorders chunkBorders;
     public static ExtraModules.MainMenu mainMenu;
     public static ExtraModules.PauseMenu pauseMenu;
+    public static RenderModules.OldAnimations oldAnimations;
+    public static RenderModules.MotionBlur motionBlur;
+    public static RenderModules.AspectRatio aspectRatio;
+    public static RenderModules.FncIcon fncIcon;
 
     private final List<Module> all = new ArrayList<Module>();
     private final List<HudModule> huds = new ArrayList<HudModule>();
@@ -42,6 +46,7 @@ public class ModuleManager {
         add(reach = new ReachDisplay());
         add(combo = new ComboCounter());
         add(crosshair = new ExtraModules.Crosshair());
+        add(oldAnimations = new RenderModules.OldAnimations());
 
         add(new InfoHuds.Fps());
         add(new InfoHuds.Cps());
@@ -71,10 +76,13 @@ public class ModuleManager {
         add(weather = new ExtraModules.WeatherChanger());
         add(new ExtraModules.Hitbox());
         add(chunkBorders = new ExtraModules.ChunkBorders());
+        add(motionBlur = new RenderModules.MotionBlur());
+        add(aspectRatio = new RenderModules.AspectRatio());
 
         add(mainMenu = new ExtraModules.MainMenu());
         add(pauseMenu = new ExtraModules.PauseMenu());
         add(scoreboard = new ExtraModules.Scoreboard());
+        add(fncIcon = new RenderModules.FncIcon());
     }
 
     private void add(Module m) {

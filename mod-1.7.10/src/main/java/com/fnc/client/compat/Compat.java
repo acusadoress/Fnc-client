@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.common.MinecraftForge;
@@ -27,6 +28,9 @@ import org.lwjgl.opengl.GL12;
 /** Camada de compatibilidade - Minecraft 1.7.10 / Forge 10.13.4.1614 */
 public final class Compat {
     public static final String MC_VERSION = "1.7.10";
+    /** Na 1.7.10 nao temos esses ganchos (e as animacoes ja sao as da 1.7). */
+    public static final boolean SUPPORTS_RENDER_HOOKS = false;
+    private static final ResourceLocation FNC_TAG = new ResourceLocation("fncclient", "textures/gui/fnc_tag.png");
     private static final Minecraft mc = Minecraft.getMinecraft();
     private static RenderItem itemRenderer;
 
@@ -184,6 +188,57 @@ public final class Compat {
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1f, 1f, 1f, 1f);
+        GL11.glPopMatrix();
+    }
+
+    public static void registerVersionEvents() {
+    }
+
+    public static void disposeMotionBlur() {
+    }
+
+    public static String playerName(EntityPlayer p) {
+        return p.getCommandSenderName();
+    }
+
+    /** Desenha o icone FNC a esquerda do nome do jogador (x,y,z relativos a camera). */
+    public static void drawNametagIcon(EntityPlayer p, double x, double y, double z) {
+        boolean self = p == mc.thePlayer;
+        if (!self) {
+            if (p.isInvisibleToPlayer(mc.thePlayer) || p.riddenByEntity != null) return;
+            double d = mc.renderViewEntity == null ? 0 : p.getDistanceSqToEntity(mc.renderViewEntity);
+            float max = p.isSneaking() ? 32f : 64f;
+            if (d >= max * max) return;
+        }
+        RenderManager rm = RenderManager.instance;
+        FontRenderer fr = mc.fontRenderer;
+        String name = ScorePlayerTeam.formatPlayerName(p.getTeam(), p.getCommandSenderName());
+        int half = fr.getStringWidth(name) / 2;
+        float scale = 0.016666668F * 1.6F;
+        GL11.glPushMatrix();
+        GL11.glTranslatef((float) x, (float) (y + p.height + 0.5F), (float) z);
+        GL11.glNormal3f(0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(-rm.playerViewY, 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(rm.playerViewX, 1.0F, 0.0F, 0.0F);
+        GL11.glScalef(-scale, -scale, scale);
+        if (p.isSneaking()) GL11.glTranslatef(0.0F, 9.374999F, 0.0F);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDepthMask(false);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        int iconW = 16;
+        int ix = -half - 2 - iconW;
+        Gui.drawRect(ix - 1, -1, -half - 1, 8, 0x40000000);
+        if (self) Gui.drawRect(-half - 1, -1, half + 1, 8, 0x40000000);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        drawTexture(FNC_TAG, ix, 0, iconW, 8, p.isSneaking() ? 0.5f : 1f);
+        if (self) fr.drawString(name, -half, 0, 0xFFFFFFFF);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPopMatrix();
     }
 }

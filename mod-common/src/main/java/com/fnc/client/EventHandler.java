@@ -21,6 +21,10 @@ import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderBlockOverlayEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraft.entity.player.EntityPlayer;
+import com.fnc.client.util.UserTracker;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -166,6 +170,33 @@ public class EventHandler {
             ModuleManager.chunkBorders.onRenderWorld(e.partialTicks);
         } catch (Throwable t) {
             System.err.println("[FNC] Erro ao desenhar no mundo: " + t);
+        }
+    }
+
+    // ---------- Freelook: a cabeca do boneco nao segue a camera ----------
+    @SubscribeEvent
+    public void onRenderPlayerPre(RenderPlayerEvent.Pre e) {
+        if (FNCMod.modules != null) ModuleManager.perspective.onRenderPlayerPre(e.entityPlayer);
+    }
+
+    @SubscribeEvent
+    public void onRenderPlayerPost(RenderPlayerEvent.Post e) {
+        if (FNCMod.modules != null) ModuleManager.perspective.onRenderPlayerPost(e.entityPlayer);
+    }
+
+    // ---------- Icone FNC no nome ----------
+    @SuppressWarnings("rawtypes")
+    @SubscribeEvent
+    public void onRenderName(RenderLivingEvent.Specials.Post e) {
+        if (FNCMod.modules == null || !ModuleManager.fncIcon.isEnabled()) return;
+        if (!(e.entity instanceof EntityPlayer) || mc.gameSettings.hideGUI) return;
+        EntityPlayer p = (EntityPlayer) e.entity;
+        if (p == mc.thePlayer && (!ModuleManager.fncIcon.showSelf.get() || mc.gameSettings.thirdPersonView == 0)) return;
+        if (!UserTracker.isFncUser(p)) return;
+        try {
+            Compat.drawNametagIcon(p, e.x, e.y, e.z);
+        } catch (Throwable t) {
+            // so visual
         }
     }
 

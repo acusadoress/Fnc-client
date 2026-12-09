@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('fnc', {
   selectAccount: (uuid) => ipcRenderer.invoke('accounts:select', uuid),
 
   uploadSkin: (bytes, variant) => ipcRenderer.invoke('skin:upload', { bytes, variant }),
+  listCapes: () => ipcRenderer.invoke('capes:list'),
+  setCape: (id) => ipcRenderer.invoke('capes:set', id),
+  deviceLoginStart: () => ipcRenderer.invoke('accounts:deviceStart'),
+  deviceLoginCancel: () => ipcRenderer.invoke('accounts:deviceCancel'),
+  onDeviceLoginDone: (cb) => on('accounts:deviceDone', cb),
+  openLink: (url) => ipcRenderer.invoke('link:open', url),
 
   launch: (version) => ipcRenderer.invoke('game:launch', version),
   kill: () => ipcRenderer.invoke('game:kill'),

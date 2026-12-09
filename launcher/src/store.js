@@ -117,6 +117,7 @@ function getAccount(uuid) {
     msRefreshToken: decrypt(a.msRefreshToken),
     mcAccessToken: decrypt(a.mcAccessToken),
     mcExpiresAt: a.mcExpiresAt || 0,
+    msClientId: a.msClientId || null,
   };
 }
 
@@ -128,6 +129,7 @@ function upsertAccount(acc) {
     msRefreshToken: encrypt(acc.msRefreshToken),
     mcAccessToken: encrypt(acc.mcAccessToken),
     mcExpiresAt: acc.mcExpiresAt || 0,
+    msClientId: acc.msClientId || null,
   };
   const i = data.accounts.findIndex((x) => x.uuid === acc.uuid);
   if (i >= 0) data.accounts[i] = entry;
