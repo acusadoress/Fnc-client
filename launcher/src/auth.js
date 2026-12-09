@@ -316,4 +316,18 @@ async function uploadSkin(accessToken, pngBytes, variant) {
   return true;
 }
 
-module.exports = { loginInteractive, ensureValid, uploadSkin, startDeviceLogin, finishDeviceLogin, listCapes, setCape };
+/** Skin atual + capas, para o preview do launcher. */
+async function profileForPreview(accessToken) {
+  const p = await getProfile(accessToken);
+  const skin = (p.skins || []).find((x) => x.state === 'ACTIVE') || (p.skins || [])[0];
+  return {
+    name: p.name,
+    skinUrl: skin ? String(skin.url).replace(/^http:/, 'https:') : null,
+    slim: !!(skin && String(skin.variant).toUpperCase() === 'SLIM'),
+    capes: (p.capes || []).map((c) => ({
+      id: c.id, alias: c.alias || 'Capa', url: String(c.url || '').replace(/^http:/, 'https:'), active: c.state === 'ACTIVE',
+    })),
+  };
+}
+
+module.exports = { profileForPreview, loginInteractive, ensureValid, uploadSkin, startDeviceLogin, finishDeviceLogin, listCapes, setCape };

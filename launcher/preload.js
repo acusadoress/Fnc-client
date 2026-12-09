@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('fnc', {
 
   uploadSkin: (bytes, variant) => ipcRenderer.invoke('skin:upload', { bytes, variant }),
   listCapes: () => ipcRenderer.invoke('capes:list'),
+  getProfile: () => ipcRenderer.invoke('profile:get'),
   setCape: (id) => ipcRenderer.invoke('capes:set', id),
   deviceLoginStart: () => ipcRenderer.invoke('accounts:deviceStart'),
   deviceLoginCancel: () => ipcRenderer.invoke('accounts:deviceCancel'),

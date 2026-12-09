@@ -218,6 +218,15 @@ ipcMain.handle('capes:list', async () => {
   }
 });
 
+ipcMain.handle('profile:get', async () => {
+  try {
+    const acc = await activeAccountFresh();
+    return Object.assign({ ok: true }, await auth.profileForPreview(acc.mcAccessToken));
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
 ipcMain.handle('capes:set', async (_e, capeId) => {
   try {
     const acc = await activeAccountFresh();

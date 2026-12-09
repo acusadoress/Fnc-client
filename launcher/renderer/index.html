@@ -187,7 +187,16 @@
         <div class="page" id="page-skin">
           <div class="page-head"><svg class="ic"><use href="#i-shirt"/></svg>Troca de Skin</div>
           <div class="panel skin-page">
-            <div class="skin-preview"><img id="skin-page-body" alt=""></div>
+            <div class="skin-preview">
+              <canvas id="skin-canvas" width="160" height="320"></canvas>
+              <img id="skin-page-body" alt="" class="hidden">
+              <div class="view-toggle">
+                <button class="chip active" data-view="front">Frente</button>
+                <button class="chip" data-view="back">Costas</button>
+                <button class="chip" data-view="spin">Girar</button>
+              </div>
+              <div class="preview-tag" id="preview-tag">Skin atual</div>
+            </div>
             <div class="skin-form">
               <p>Escolha um arquivo <b>PNG 64x64</b> (ou 64x32). A skin é trocada direto na sua conta original e aparece em qualquer servidor.</p>
               <label class="file-pick"><input type="file" id="skin-file" accept="image/png">

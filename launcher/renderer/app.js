@@ -142,6 +142,7 @@
     state.active = r.active;
     renderAccounts();
     refreshCapes();
+    loadCurrentProfile();
   }
 
   function renderAccounts() {
@@ -327,10 +328,21 @@
     name.textContent = label;
     el.append(img, name);
     el.title = active ? 'Capa em uso' : 'Clique para usar';
+    el.onmouseenter = async () => {
+      // passa o mouse em cima: mostra a capa nas costas do preview
+      try {
+        preview.cape = url ? await loadImage(url) : null;
+      } catch (_) {
+        preview.cape = null;
+      }
+      if (preview.view === 'front' && !preview.spinTimer) setPreviewView('back');
+      else drawSkinPreview();
+    };
     el.onclick = async () => {
       if (active) return;
       const r = await fnc.setCape(id);
       if (r.ok) {
+        preview.activeCape = preview.cape;
         toast(id ? `Capa "${label}" ativada!` : 'Capa escondida.', 'ok');
         refreshCapes();
       } else {
@@ -446,6 +458,154 @@
     toast('Configurações salvas.', 'ok');
   }
 
+  // ---------- Preview da skin + capa (desenhado em canvas) ----------
+  const preview = { skin: null, slim: false, cape: null, activeCape: null, view: 'front', spinTimer: null };
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('imagem nao carregou'));
+      img.src = src;
+    });
+  }
+
+  // Regioes da textura (x, y, largura, altura) para cada parte, frente e costas
+  function skinParts(slim, legacy) {
+    const aw = slim ? 3 : 4;
+    const p = {
+      head: { f: [8, 8, 8, 8], b: [24, 8, 8, 8], of: [40, 8, 8, 8], ob: [56, 8, 8, 8] },
+      body: { f: [20, 20, 8, 12], b: [32, 20, 8, 12], of: [20, 36, 8, 12], ob: [32, 36, 8, 12] },
+      rArm: { f: [44, 20, aw, 12], b: [44 + aw + 4, 20, aw, 12], of: [44, 36, aw, 12], ob: [44 + aw + 4, 36, aw, 12] },
+      lArm: { f: [36, 52, aw, 12], b: [36 + aw + 4, 52, aw, 12], of: [52, 52, aw, 12], ob: [52 + aw + 4, 52, aw, 12] },
+      rLeg: { f: [4, 20, 4, 12], b: [12, 20, 4, 12], of: [4, 36, 4, 12], ob: [12, 36, 4, 12] },
+      lLeg: { f: [20, 52, 4, 12], b: [28, 52, 4, 12], of: [4, 52, 4, 12], ob: [12, 52, 4, 12] },
+    };
+    if (legacy) { // skins antigas 64x32: lado esquerdo = espelho do direito, sem camadas extras
+      p.lArm = { f: p.rArm.f, b: p.rArm.b, mirror: true };
+      p.lLeg = { f: p.rLeg.f, b: p.rLeg.b, mirror: true };
+      ['body', 'rArm', 'rLeg'].forEach((k) => { delete p[k].of; delete p[k].ob; });
+    }
+    return { p, aw };
+  }
+
+  function drawSkinPreview() {
+    const c = $('#skin-canvas');
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = false;
+    const img = preview.skin;
+    if (!img) {
+      g.fillStyle = '#555';
+      g.font = '14px Segoe UI';
+      g.textAlign = 'center';
+      g.fillText('Sem skin', c.width / 2, c.height / 2);
+      return;
+    }
+    const s = c.width / 16;            // tamanho de 1 pixel da skin no canvas
+    const k = img.width / 64;          // skins HD (128x128) tambem funcionam
+    const legacy = img.height / k < 64;
+    const { p, aw } = skinParts(preview.slim, legacy);
+    const back = preview.view === 'back';
+    const face = back ? 'b' : 'f';
+    const over = back ? 'ob' : 'of';
+    const part = (def, dx, dy, mirror) => {
+      if (!def) return;
+      const [sx, sy, w, h] = def;
+      g.save();
+      if (mirror) {
+        g.translate((dx + w) * s, dy * s);
+        g.scale(-1, 1);
+        g.drawImage(img, sx * k, sy * k, w * k, h * k, 0, 0, w * s, h * s);
+      } else {
+        g.drawImage(img, sx * k, sy * k, w * k, h * k, dx * s, dy * s, w * s, h * s);
+      }
+      g.restore();
+    };
+    // Na frente o braco direito do boneco fica a esquerda da tela; nas costas inverte
+    const leftArm = back ? p.lArm : p.rArm;
+    const rightArm = back ? p.rArm : p.lArm;
+    const leftLeg = back ? p.lLeg : p.rLeg;
+    const rightLeg = back ? p.rLeg : p.lLeg;
+    const ax = 4 - aw;
+    part(p.body[face], 4, 8);
+    part(leftLeg[face], 4, 20, leftLeg.mirror);
+    part(rightLeg[face], 8, 20, rightLeg.mirror);
+    part(p.body[over], 4, 8);
+    part(leftLeg[over], 4, 20);
+    part(rightLeg[over], 8, 20);
+    // capa nas costas (por cima do corpo, por baixo dos bracos)
+    if (back && preview.cape) {
+      const ck = preview.cape.width / 64;
+      g.drawImage(preview.cape, 1 * ck, 1 * ck, 10 * ck, 16 * ck, 3 * s, 8 * s, 10 * s, 16 * s);
+    }
+    part(leftArm[face], ax, 8, leftArm.mirror);
+    part(rightArm[face], 12, 8, rightArm.mirror);
+    part(leftArm[over], ax, 8);
+    part(rightArm[over], 12, 8);
+    part(p.head[face], 4, 0);
+    part(p.head[over], 4, 0);
+  }
+
+  function setPreviewView(view) {
+    if (preview.spinTimer) {
+      clearInterval(preview.spinTimer);
+      preview.spinTimer = null;
+    }
+    $$('.view-toggle .chip').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+    const c = $('#skin-canvas');
+    if (view === 'spin') {
+      const flip = () => {
+        c.style.transform = 'scaleX(0)';
+        setTimeout(() => {
+          preview.view = preview.view === 'front' ? 'back' : 'front';
+          drawSkinPreview();
+          c.style.transform = 'scaleX(1)';
+        }, 250);
+      };
+      preview.spinTimer = setInterval(flip, 1800);
+      flip();
+      return;
+    }
+    c.style.transform = 'scaleX(1)';
+    preview.view = view;
+    drawSkinPreview();
+  }
+
+  function setPreviewTag(text, isNew) {
+    const t = $('#preview-tag');
+    t.textContent = text;
+    t.classList.toggle('new', !!isNew);
+  }
+
+  async function loadCurrentProfile() {
+    if (!activeAccount()) {
+      preview.skin = null;
+      preview.cape = null;
+      drawSkinPreview();
+      return;
+    }
+    const r = await fnc.getProfile();
+    if (!r.ok) return;
+    try {
+      preview.skin = r.skinUrl ? await loadImage(r.skinUrl) : null;
+    } catch (_) {
+      preview.skin = null;
+    }
+    preview.slim = r.slim;
+    const active = r.capes.find((c) => c.active);
+    try {
+      preview.cape = active ? await loadImage(active.url) : null;
+    } catch (_) {
+      preview.cape = null;
+    }
+    preview.activeCape = preview.cape;
+    const radio = $(`input[name=variant][value=${r.slim ? 'slim' : 'classic'}]`);
+    if (radio && !skinBytes) radio.checked = true;
+    if (!skinBytes) setPreviewTag('Skin atual', false);
+    drawSkinPreview();
+  }
+
   // ---------- Skin ----------
   let skinBytes = null;
   async function onSkinFile(ev) {
@@ -454,11 +614,18 @@
     if (!f) return;
     $('#skin-file-name').textContent = f.name;
     skinBytes = new Uint8Array(await f.arrayBuffer());
-    // mostra a imagem escolhida
+    // mostra como a skin vai ficar (com a capa atual)
     const url = URL.createObjectURL(f);
-    const img = $('#skin-page-body');
-    img.onload = () => URL.revokeObjectURL(url);
-    img.src = url;
+    try {
+      preview.skin = await loadImage(url);
+      preview.slim = (($('input[name=variant]:checked') || {}).value === 'slim');
+      setPreviewTag('Prévia (ainda não enviada)', true);
+      drawSkinPreview();
+    } catch (_) {
+      toast('Não consegui abrir essa imagem.', 'err');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
   async function uploadSkin() {
@@ -473,6 +640,8 @@
       if (r.ok) {
         toast('Skin trocada com sucesso!', 'ok');
         state.skinStamp = Date.now();
+        skinBytes = null;
+        setPreviewTag('Skin atual', false);
         setTimeout(renderAccounts, 4000);
       } else {
         toast(r.error, 'err');
@@ -564,6 +733,18 @@
     $('#btn-logs-close').onclick = () => $('#modal-logs').classList.add('hidden');
 
     $('#skin-file').onchange = onSkinFile;
+    $$('.view-toggle .chip').forEach((b) => { b.onclick = () => setPreviewView(b.dataset.view); });
+    // tirou o mouse das capas: volta a mostrar a capa em uso
+    $('#capes-page').addEventListener('mouseleave', () => {
+      preview.cape = preview.activeCape;
+      drawSkinPreview();
+    });
+    $$('input[name=variant]').forEach((radio) => {
+      radio.onchange = () => {
+        preview.slim = radio.value === 'slim' && radio.checked;
+        drawSkinPreview();
+      };
+    });
     $('#btn-upload-skin').onclick = uploadSkin;
 
     fnc.onStatus((st) => {
