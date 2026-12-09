@@ -18,7 +18,7 @@ import java.util.Locale;
 
 /** Menu de mods em grade (cards com HABILITADO/DESABILITADO e OPCOES), no estilo do Lunar. */
 public class ModMenuScreen extends GuiScreen {
-    private static final int CARD_H = 78, GAP = 6, HEAD = 28;
+    private static final int CARD_H = 86, GAP = 6, HEAD = 28;
     private static Category filter = null; // null = TODOS
     private static String search = "";
 
@@ -127,7 +127,7 @@ public class ModMenuScreen extends GuiScreen {
             if (cx + w > px + pw - searchW() - 14) break;
             boolean sel = (i == 0 && filter == null) || (i > 0 && filter == Category.values()[i - 1]);
             boolean hov = UI.in(mouseX, mouseY, cx, cy, w, 13);
-            Draw.rect(cx, cy, cx + w, cy + 13, sel ? 0xFF3B82F6 : hov ? 0xFF2E2E2E : 0xFF1A1A1A);
+            Draw.rounded(cx, cy, cx + w, cy + 13, 2, sel ? 0xFF3B82F6 : hov ? 0xFF2E2E2E : 0xFF1A1A1A);
             UI.small(l, cx + 5, cy + 3, 0xFFFFFFFF);
             cx += w + 4;
         }
@@ -163,34 +163,31 @@ public class ModMenuScreen extends GuiScreen {
     private void drawCard(Module m, int x, int y, int w, int mx, int my) {
         boolean inGrid = UI.in(mx, my, gridX(), gridY(), gridW(), gridH());
         boolean hover = inGrid && UI.in(mx, my, x, y, w, CARD_H);
-        Draw.rect(x, y, x + w, y + CARD_H, hover ? UI.CARD_HOVER : UI.CARD);
+        boolean on = m.isEnabled();
+        Draw.rounded(x, y, x + w, y + CARD_H, 4, hover ? 0xE0303030 : 0xD0222222);
 
-        ItemStack icon = m.getIcon();
-        if (icon != null) {
-            GL11.glPushMatrix();
-            GL11.glTranslatef(x + w / 2f - 16, y + 5, 0);
-            GL11.glScalef(2f, 2f, 1f);
-            Compat.renderItem(icon, 0, 0);
-            GL11.glPopMatrix();
-        }
-        String name = UI.fit(m.name, w - 6);
-        Draw.centered(name, x + w / 2, y + 40, m.isEnabled() ? 0xFFFFFFFF : 0xFF9A9A9A);
+        // Icone branco (estilo Lunar)
+        int is = 26;
+        UI.modIcon(m.id, x + w / 2 - is / 2, y + 8, is, on ? 1f : 0.45f);
+        String name = UI.fit(m.name, w - 8);
+        Draw.centered(name, x + w / 2, y + 40, on ? 0xFFE6E6E6 : 0xFF8C8C8C);
 
-        // OPCOES
-        int oy = y + CARD_H - 30;
+        // OPCOES + engrenagem
+        int oy = y + CARD_H - 32;
         boolean hasOpts = !m.getSettings().isEmpty();
-        boolean ho = inGrid && hasOpts && UI.in(mx, my, x + 3, oy, w - 6, 13);
-        Draw.rect(x + 3, oy, x + w - 3, oy + 13, ho ? 0xFF3A3A3A : 0xFF262626);
-        String ol = hasOpts ? "OPÇÕES" : "SEM OPÇÕES";
-        UI.small(ol, x + w / 2 - UI.smallWidth(ol) / 2, oy + 3, hasOpts ? 0xFFDDDDDD : 0xFF666666);
+        boolean ho = inGrid && hasOpts && UI.in(mx, my, x + 4, oy, w - 8, 13);
+        int ow = w - 8 - 15;
+        Draw.rounded(x + 4, oy, x + 4 + ow, oy + 13, 2, ho ? 0xFF4A4A4A : 0xFF3A3A3A);
+        Draw.rounded(x + 6 + ow, oy, x + w - 4, oy + 13, 2, ho ? 0xFF4A4A4A : 0xFF3A3A3A);
+        UI.spaced(hasOpts ? "OPÇÕES" : "SEM OPÇÕES", x + 4 + ow / 2, oy + 3, hasOpts ? 0xFFEDEDED : 0xFF7A7A7A);
+        Compat.drawTexture(UI.GEAR, x + 6 + ow + 2, oy + 2, 9, 9, hasOpts ? 0.9f : 0.35f);
 
         // HABILITADO / DESABILITADO
-        int ty = y + CARD_H - 15;
-        boolean ht = inGrid && UI.in(mx, my, x + 3, ty, w - 6, 13);
-        int c = m.isEnabled() ? (ht ? UI.GREEN_DARK : UI.GREEN) : (ht ? UI.RED_DARK : UI.RED);
-        Draw.rect(x + 3, ty, x + w - 3, ty + 13, c);
-        String tl = m.isEnabled() ? "HABILITADO" : "DESABILITADO";
-        UI.small(tl, x + w / 2 - UI.smallWidth(tl) / 2, ty + 3, 0xFFFFFFFF);
+        int ty = y + CARD_H - 17;
+        boolean ht = inGrid && UI.in(mx, my, x + 4, ty, w - 8, 13);
+        int c = on ? (ht ? 0xFF2A9D4A : UI.GREEN) : (ht ? 0xFFB02E3E : 0xFFC0354A);
+        Draw.rounded(x + 4, ty, x + w - 4, ty + 13, 2, c);
+        UI.spaced(on ? "HABILITADO" : "DESABILITADO", x + w / 2, ty + 3, 0xFFFFFFFF);
     }
 
     // ---------- entrada ----------
@@ -223,12 +220,12 @@ public class ModMenuScreen extends GuiScreen {
             int x = gridX() + (i % cols()) * (cw + GAP);
             int y = gridY() + (i / cols()) * (CARD_H + GAP) - scroll;
             Module m = mods.get(i);
-            if (UI.in(mx, my, x + 3, y + CARD_H - 15, cw - 6, 13)) {
+            if (UI.in(mx, my, x + 4, y + CARD_H - 17, cw - 8, 13)) {
                 m.toggle();
                 FNCMod.modules.save();
                 return;
             }
-            if (UI.in(mx, my, x + 3, y + CARD_H - 30, cw - 6, 13) && !m.getSettings().isEmpty()) {
+            if (UI.in(mx, my, x + 4, y + CARD_H - 32, cw - 8, 13) && !m.getSettings().isEmpty()) {
                 mc.displayGuiScreen(new ModSettingsScreen(this, m));
                 return;
             }

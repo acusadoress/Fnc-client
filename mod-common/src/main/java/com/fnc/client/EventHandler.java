@@ -50,6 +50,7 @@ public class EventHandler {
         if (e.phase != TickEvent.Phase.END) return;
 
         Compat.installIngameGui();
+        Compat.installArmorLayers();
 
         if (!startupApplied && mc.gameSettings != null) {
             startupApplied = true;

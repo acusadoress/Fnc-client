@@ -23,6 +23,8 @@ public final class RenderModules {
         public final BoolSetting swingWhileUsing;
         public final BoolSetting bow;
         public final BoolSetting eating;
+        public final BoolSetting smoothSneak;
+        public final BoolSetting armorDamage;
 
         public OldAnimations() {
             super("old_animations", "Animações 1.7", Compat.SUPPORTS_RENDER_HOOKS
@@ -31,6 +33,8 @@ public final class RenderModules {
             swingWhileUsing = add(new BoolSetting("swing", "Bater enquanto defende/come", true));
             bow = add(new BoolSetting("bow", "Arco 1.7", true));
             eating = add(new BoolSetting("eat", "Comer/beber 1.7", true));
+            smoothSneak = add(new BoolSetting("sneak", "Agachar suave (câmera desce devagar)", true));
+            armorDamage = add(new BoolSetting("armor", "Armadura fica vermelha ao tomar hit", true));
         }
 
         @Override

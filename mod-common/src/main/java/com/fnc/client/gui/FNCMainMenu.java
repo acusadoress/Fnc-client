@@ -45,9 +45,9 @@ public class FNCMainMenu extends GuiScreen {
     /** Botao no estilo Silent: fundo transparente e contorno branco. */
     private boolean outlineButton(String text, int x, int y, int w, int h, int mx, int my) {
         boolean hover = UI.in(mx, my, x, y, w, h);
-        Draw.rect(x, y, x + w, y + h, hover ? 0x40FFFFFF : 0x28000000);
-        Draw.outline(x, y, x + w, y + h, hover ? 0xFFFFFFFF : 0xFFB0B0B0);
-        Draw.centered(text, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+        Draw.rounded(x, y, x + w, y + h, 3, hover ? 0xD0FFFFFF : 0x80B0B0B0);
+        Draw.rounded(x + 1, y + 1, x + w - 1, y + h - 1, 2, hover ? 0xB0303030 : 0x90151515);
+        UI.spaced(text.toUpperCase(java.util.Locale.ROOT), x + w / 2, y + (h - 6) / 2, 0xFFFFFFFF);
         return hover;
     }
 
@@ -79,8 +79,8 @@ public class FNCMainMenu extends GuiScreen {
         for (int i = 0; i < icons.length; i++) {
             int ix = 8 + i * (ICON + 4), iy = 8;
             boolean hov = UI.in(mx, my, ix, iy, ICON, ICON);
-            Draw.rect(ix, iy, ix + ICON, iy + ICON, hov ? 0x50FFFFFF : 0x30000000);
-            Draw.outline(ix, iy, ix + ICON, iy + ICON, hov ? 0xFFFFFFFF : 0xFFB0B0B0);
+            Draw.rounded(ix, iy, ix + ICON, iy + ICON, 3, hov ? 0xD0FFFFFF : 0x80B0B0B0);
+            Draw.rounded(ix + 1, iy + 1, ix + ICON - 1, iy + ICON - 1, 2, hov ? 0xB0303030 : 0x90151515);
             Compat.renderItem(icons[i], ix + 2, iy + 2);
             if (hov) tip = tips[i];
         }
@@ -89,8 +89,8 @@ public class FNCMainMenu extends GuiScreen {
         String name = mc.getSession() != null ? mc.getSession().getUsername() : "Jogador";
         int bw = Draw.width(name) + 40;
         int bx = width - bw - 8;
-        Draw.rect(bx, 8, bx + bw, 28, 0x30000000);
-        Draw.outline(bx, 8, bx + bw, 28, 0xFFB0B0B0);
+        Draw.rounded(bx, 8, bx + bw, 28, 3, 0x80B0B0B0);
+        Draw.rounded(bx + 1, 9, bx + bw - 1, 27, 2, 0x90151515);
         int hue = (name.hashCode() & 0x7FFFFFFF) % 6;
         int[] colors = {0xFF3B82F6, 0xFF2FB344, 0xFFD13B3B, 0xFFF59E0B, 0xFF8B5CF6, 0xFF14B8A6};
         Draw.rect(bx + 3, 11, bx + 17, 25, colors[hue]);

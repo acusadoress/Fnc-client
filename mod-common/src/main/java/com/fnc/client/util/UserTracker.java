@@ -42,6 +42,14 @@ public final class UserTracker {
         return name != null && fncUsers.contains(name.toLowerCase());
     }
 
+    /** Mesmo teste, pelo nick (usado na lista do TAB). */
+    public static boolean isFncName(String name) {
+        if (name == null) return false;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.getSession() != null && name.equalsIgnoreCase(mc.getSession().getUsername())) return true;
+        return fncUsers.contains(name.toLowerCase());
+    }
+
     private static boolean validName(String n) {
         return n != null && n.matches("[A-Za-z0-9_]{2,16}");
     }

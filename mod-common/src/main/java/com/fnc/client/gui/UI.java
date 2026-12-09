@@ -42,9 +42,34 @@ public final class UI {
         Compat.drawTexture(BACKGROUND, (w - bw) / 2, (h - bh) / 2, bw, bh, 1f);
     }
 
+    public static final ResourceLocation GEAR = new ResourceLocation("fncclient", "textures/gui/gear.png");
+
     public static void panel(int x, int y, int w, int h) {
-        Draw.rect(x - 1, y - 1, x + w + 1, y + h + 1, PANEL_BORDER);
-        Draw.rect(x, y, x + w, y + h, PANEL);
+        Draw.rounded(x - 1, y - 1, x + w + 1, y + h + 1, 6, PANEL_BORDER);
+        Draw.rounded(x, y, x + w, y + h, 5, PANEL);
+    }
+
+    /** Icone branco do mod (textures/icons/<id>.png). */
+    public static void modIcon(String id, int x, int y, int size, float alpha) {
+        Compat.drawTexture(new ResourceLocation("fncclient", "textures/icons/" + id + ".png"), x, y, size, size, alpha);
+    }
+
+    /** Texto pequeno, maiusculo e com letras espacadas (estilo Lunar). */
+    public static void spaced(String s, int cx, int y, int color) {
+        float scale = 0.75f;
+        float gap = 1.6f;
+        float total = 0;
+        for (int i = 0; i < s.length(); i++) total += Draw.width(String.valueOf(s.charAt(i))) * scale + (i < s.length() - 1 ? gap : 0);
+        float x = cx - total / 2f;
+        for (int i = 0; i < s.length(); i++) {
+            String ch = String.valueOf(s.charAt(i));
+            GL11.glPushMatrix();
+            GL11.glTranslatef(x, y, 0);
+            GL11.glScalef(scale, scale, 1f);
+            Draw.textNoShadow(ch, 0, 0, color);
+            GL11.glPopMatrix();
+            x += Draw.width(ch) * scale + gap;
+        }
     }
 
     /** Botao escuro. @return true se o mouse esta em cima */

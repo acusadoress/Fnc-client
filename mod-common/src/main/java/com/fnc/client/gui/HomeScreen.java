@@ -93,9 +93,9 @@ public class HomeScreen extends GuiScreen {
         // Centro: logo + MODS
         UI.logo(width / 2, btnY() - 62, 116, 1f);
         boolean hb = UI.in(mouseX, mouseY, btnX(), btnY(), BTN_W, BTN_H);
-        Draw.rect(btnX(), btnY(), btnX() + BTN_W, btnY() + BTN_H, hb ? 0xE0303030 : 0xD0101010);
-        Draw.outline(btnX(), btnY(), btnX() + BTN_W, btnY() + BTN_H, hb ? 0xFFFFFFFF : 0xFF3A3A3A);
-        Draw.centered("MODS", width / 2, btnY() + 7, 0xFFFFFFFF);
+        Draw.rounded(btnX(), btnY(), btnX() + BTN_W, btnY() + BTN_H, 4, hb ? 0xF0FFFFFF : 0xA0909090);
+        Draw.rounded(btnX() + 1, btnY() + 1, btnX() + BTN_W - 1, btnY() + BTN_H - 1, 3, hb ? 0xE0303030 : 0xD0101010);
+        UI.spaced("MODS", width / 2, btnY() + 8, 0xFFFFFFFF);
 
         String help = "Arraste os HUDs  |  Rodinha: tamanho  |  R: resetar posições";
         UI.small(help, width / 2 - UI.smallWidth(help) / 2, height - 12, 0xFFBBBBBB);

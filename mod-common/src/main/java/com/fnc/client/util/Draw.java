@@ -23,6 +23,22 @@ public final class Draw {
         Compat.resetColor();
     }
 
+    /** Retangulo com cantos arredondados (raio em pixels da GUI). */
+    public static void rounded(int x1, int y1, int x2, int y2, int r, int color) {
+        r = Math.max(0, Math.min(r, Math.min((x2 - x1) / 2, (y2 - y1) / 2)));
+        if (r == 0) {
+            rect(x1, y1, x2, y2, color);
+            return;
+        }
+        rect(x1, y1 + r, x2, y2 - r, color);
+        for (int dy = 0; dy < r; dy++) {
+            double k = r - dy - 0.5;
+            int inset = r - (int) Math.round(Math.sqrt(r * r - k * k));
+            rect(x1 + inset, y1 + dy, x2 - inset, y1 + dy + 1, color);
+            rect(x1 + inset, y2 - dy - 1, x2 - inset, y2 - dy, color);
+        }
+    }
+
     public static void outline(int x1, int y1, int x2, int y2, int color) {
         rect(x1, y1, x2, y1 + 1, color);
         rect(x1, y2 - 1, x2, y2, color);
