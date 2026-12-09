@@ -73,12 +73,13 @@ function launch(install, account, settings, hooks) {
 
   gameArgs.push('--width', String(settings.width), '--height', String(settings.height));
   if (settings.fullscreen) gameArgs.push('--fullscreen');
+  // O Forge 1.8.9 ignora --server/--port: o mod do FNC le esta propriedade e conecta sozinho
   const server = parseServer(settings.autoConnect);
-  if (server) gameArgs.push('--server', server.host, '--port', server.port);
 
   const jvmArgs = optimizedJvmArgs(settings.ramMb);
   jvmArgs.push(`-Djava.library.path=${p.natives}`);
   jvmArgs.push('-Dminecraft.launcher.brand=fnc-client', '-Dminecraft.launcher.version=1.0.0');
+  if (server) jvmArgs.push(`-Dfnc.server=${server.host}:${server.port}`);
   if (install.logConfig) {
     jvmArgs.push(install.logConfig.argument.replace('${path}', install.logConfig.file));
   }

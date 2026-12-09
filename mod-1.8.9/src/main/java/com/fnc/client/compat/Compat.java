@@ -276,4 +276,178 @@ public final class Compat {
             System.err.println("[FNC] Armadura vermelha 1.7 desativada: " + t);
         }
     }
+
+    /** Nicks de todos os jogadores da lista do TAB (copia segura para outra thread). */
+    public static java.util.List<String> tabNames() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            NetHandlerPlayClient nh = mc.getNetHandler();
+            if (nh == null) return out;
+            for (Object o : nh.getPlayerInfoMap().toArray()) {
+                NetworkPlayerInfo info = (NetworkPlayerInfo) o;
+                if (info.getGameProfile() != null && info.getGameProfile().getName() != null) {
+                    out.add(info.getGameProfile().getName());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    /** Entra no servidor pedido pelo launcher (-Dfnc.server=host:porta) na primeira tela de menu. */
+    private static boolean autoConnectDone;
+
+    public static boolean autoConnect(GuiScreen parent) {
+        if (autoConnectDone) return false;
+        autoConnectDone = true;
+        String srv = System.getProperty("fnc.server", "").trim();
+        if (srv.isEmpty()) return false;
+        connectToServer(parent, "Servidor", srv);
+        return true;
+    }
+
+    public static int getClouds() {
+        return mc.gameSettings.clouds;
+    }
+
+    public static void setClouds(int v) {
+        mc.gameSettings.clouds = v;
+    }
+
+    public static boolean getEntityShadows() {
+        return mc.gameSettings.entityShadows;
+    }
+
+    public static void setEntityShadows(boolean v) {
+        mc.gameSettings.entityShadows = v;
+    }
+
+    public static boolean isArmorStand(Entity e) {
+        return e instanceof net.minecraft.entity.item.EntityArmorStand;
+    }
+
+    /** Block Overlay: desenha o contorno personalizado. @return true se desenhou (cancela o vanilla). */
+    public static boolean drawBlockOverlay(net.minecraft.util.MovingObjectPosition target, EntityPlayer player, float pt,
+                                           com.fnc.client.module.impl.QolModules.BlockOverlay cfg) {
+        if (target == null || target.typeOfHit != net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK) return false;
+        net.minecraft.util.BlockPos pos = target.getBlockPos();
+        net.minecraft.block.Block block = mc.theWorld.getBlockState(pos).getBlock();
+        if (block.getMaterial() == net.minecraft.block.material.Material.air || !mc.theWorld.getWorldBorder().contains(pos)) return false;
+        block.setBlockBoundsBasedOnState(mc.theWorld, pos);
+        double x = player.lastTickPosX + (player.posX - player.lastTickPosX) * pt;
+        double y = player.lastTickPosY + (player.posY - player.lastTickPosY) * pt;
+        double z = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * pt;
+        net.minecraft.util.AxisAlignedBB bb = block.getSelectedBoundingBox(mc.theWorld, pos)
+                .expand(0.002D, 0.002D, 0.002D).offset(-x, -y, -z);
+        int c = cfg.outlineColor();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.disableTexture2D();
+        GlStateManager.depthMask(false);
+        if (cfg.fill.get()) {
+            GlStateManager.disableCull();
+            glColor(c, (float) (cfg.fillAlpha.get() / 100.0));
+            filledBox(bb);
+            GlStateManager.enableCull();
+        }
+        GL11.glLineWidth(cfg.width.getFloat());
+        GlStateManager.color(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, 0.9f);
+        net.minecraft.client.renderer.RenderGlobal.drawSelectionBoundingBox(bb);
+        GL11.glLineWidth(1f);
+        GlStateManager.depthMask(true);
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        return true;
+    }
+
+    private static void filledBox(net.minecraft.util.AxisAlignedBB b) {
+        GL11.glBegin(GL11.GL_QUADS);
+        // baixo
+        GL11.glVertex3d(b.minX, b.minY, b.minZ); GL11.glVertex3d(b.maxX, b.minY, b.minZ); GL11.glVertex3d(b.maxX, b.minY, b.maxZ); GL11.glVertex3d(b.minX, b.minY, b.maxZ);
+        // cima
+        GL11.glVertex3d(b.minX, b.maxY, b.minZ); GL11.glVertex3d(b.minX, b.maxY, b.maxZ); GL11.glVertex3d(b.maxX, b.maxY, b.maxZ); GL11.glVertex3d(b.maxX, b.maxY, b.minZ);
+        // norte
+        GL11.glVertex3d(b.minX, b.minY, b.minZ); GL11.glVertex3d(b.minX, b.maxY, b.minZ); GL11.glVertex3d(b.maxX, b.maxY, b.minZ); GL11.glVertex3d(b.maxX, b.minY, b.minZ);
+        // sul
+        GL11.glVertex3d(b.minX, b.minY, b.maxZ); GL11.glVertex3d(b.maxX, b.minY, b.maxZ); GL11.glVertex3d(b.maxX, b.maxY, b.maxZ); GL11.glVertex3d(b.minX, b.maxY, b.maxZ);
+        // oeste
+        GL11.glVertex3d(b.minX, b.minY, b.minZ); GL11.glVertex3d(b.minX, b.minY, b.maxZ); GL11.glVertex3d(b.minX, b.maxY, b.maxZ); GL11.glVertex3d(b.minX, b.maxY, b.minZ);
+        // leste
+        GL11.glVertex3d(b.maxX, b.minY, b.minZ); GL11.glVertex3d(b.maxX, b.maxY, b.minZ); GL11.glVertex3d(b.maxX, b.maxY, b.maxZ); GL11.glVertex3d(b.maxX, b.minY, b.maxZ);
+        GL11.glEnd();
+    }
+
+    private static void glColor(int c, float alpha) {
+        GL11.glColor4f(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, alpha);
+    }
+
+    private static java.lang.reflect.Field btnW, btnH;
+    private static boolean btnTried;
+
+    private static int buttonField(net.minecraft.client.gui.GuiButton b, boolean w) {
+        if (!btnTried) {
+            btnTried = true;
+            try {
+                btnW = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.gui.GuiButton.class, "width", "field_146120_f");
+                btnH = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.gui.GuiButton.class, "height", "field_146121_g");
+                btnW.setAccessible(true);
+                btnH.setAccessible(true);
+            } catch (Throwable t) {
+                btnW = btnH = null;
+            }
+        }
+        try {
+            java.lang.reflect.Field f = w ? btnW : btnH;
+            if (f != null) return f.getInt(b);
+        } catch (Throwable ignored) {
+        }
+        return w ? 200 : 20;
+    }
+
+    /** Largura do botao (o campo e protegido no Minecraft). */
+    public static int buttonWidth(net.minecraft.client.gui.GuiButton b) {
+        return buttonField(b, true);
+    }
+
+    public static int buttonHeight(net.minecraft.client.gui.GuiButton b) {
+        return buttonField(b, false);
+    }
+
+    /** Troca a lista de servidores pela do FNC (fundo transparente + pesquisa). */
+    public static boolean installServerList(net.minecraft.client.gui.GuiMultiplayer gui, int top, int bottom) {
+        try {
+            java.lang.reflect.Field fList = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                    net.minecraft.client.gui.GuiMultiplayer.class, "serverListSelector", "field_146803_h");
+            fList.setAccessible(true);
+            Object current = fList.get(gui);
+            if (current instanceof FNCServerList) {
+                ((FNCServerList) current).setDimensions(gui.width, gui.height, top, bottom);
+                return true;
+            }
+            java.lang.reflect.Field fSaved = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                    net.minecraft.client.gui.GuiMultiplayer.class, "savedServerList", "field_146804_i");
+            fSaved.setAccessible(true);
+            net.minecraft.client.multiplayer.ServerList saved = (net.minecraft.client.multiplayer.ServerList) fSaved.get(gui);
+            FNCServerList list = new FNCServerList(gui, mc, gui.width, gui.height, top, bottom, 36);
+            if (saved != null) list.func_148195_a(saved);
+            fList.set(gui, list);
+            return true;
+        } catch (Throwable t) {
+            System.err.println("[FNC] Lista de servidores padrao mantida: " + t);
+            return false;
+        }
+    }
+
+    /** Tela anterior de um GuiMultiplayer (para trocar pela versao do FNC). */
+    public static GuiScreen multiplayerParent(net.minecraft.client.gui.GuiMultiplayer gui) {
+        try {
+            java.lang.reflect.Field f = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                    net.minecraft.client.gui.GuiMultiplayer.class, "parentScreen", "field_146798_g");
+            f.setAccessible(true);
+            return (GuiScreen) f.get(gui);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 }

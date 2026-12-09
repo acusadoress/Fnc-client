@@ -17,6 +17,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 import java.lang.reflect.Field;
+import org.lwjgl.opengl.GL11;
 
 /**
  * Animacoes 1.7 na 1.8.9: desenha o item da primeira pessoa com as transformacoes da 1.7
@@ -50,7 +51,58 @@ final class OldAnimations189 {
     }
 
     /** @return true se desenhamos o item (e o evento deve ser cancelado). */
-    static boolean render(float pt) {
+    private static java.lang.reflect.Method mFov, mHurt, mBob;
+    private static boolean viewTried;
+
+    private static java.lang.reflect.Method method(Class<?> c, Class<?>[] args, String... names) {
+        for (String n : names) {
+            try {
+                java.lang.reflect.Method m = c.getDeclaredMethod(n, args);
+                m.setAccessible(true);
+                return m;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Monta a camera da mao igual o EntityRenderer.renderHand do vanilla. O RenderHandEvent
+     * chega ANTES disso, ainda com a camera do mundo: desenhar ali deixava a espada fora do
+     * lugar, entrando nos blocos e tremendo junto com a camera (o "blockhit bugado").
+     */
+    private static void setupHandView(float pt, float stretch) {
+        if (!viewTried) {
+            viewTried = true;
+            Class<?> er = net.minecraft.client.renderer.EntityRenderer.class;
+            mFov = method(er, new Class<?>[]{float.class, boolean.class}, "getFOVModifier", "func_78481_a");
+            mHurt = method(er, new Class<?>[]{float.class}, "hurtCameraEffect", "func_78482_e");
+            mBob = method(er, new Class<?>[]{float.class}, "setupViewBobbing", "func_78475_f");
+        }
+        GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT);
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
+        GlStateManager.loadIdentity();
+        float fov = 70.0F;
+        try {
+            if (mFov != null) fov = (Float) mFov.invoke(mc.entityRenderer, pt, false);
+        } catch (Throwable ignored) {
+        }
+        float far = mc.gameSettings.renderDistanceChunks * 16 * 2.0F;
+        org.lwjgl.util.glu.Project.gluPerspective(fov, (float) mc.displayWidth / (float) Math.max(1, mc.displayHeight), 0.05F, far);
+        if (stretch != 1f) GlStateManager.scale(stretch, 1f, 1f);
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        GlStateManager.loadIdentity();
+    }
+
+    private static void cameraEffects(float pt) {
+        try {
+            if (mHurt != null) mHurt.invoke(mc.entityRenderer, pt);
+            if (mBob != null && mc.gameSettings.viewBobbing) mBob.invoke(mc.entityRenderer, pt);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean render(float pt, float stretch) {
         RenderModules.OldAnimations cfg = ModuleManager.oldAnimations;
         if (cfg == null || !cfg.isEnabled() || !init()) return false;
         EntityPlayerSP player = mc.thePlayer;
@@ -73,6 +125,9 @@ final class OldAnimations189 {
             float pitch = player.prevRotationPitch + (player.rotationPitch - player.prevRotationPitch) * pt;
             float yaw = player.prevRotationYaw + (player.rotationYaw - player.prevRotationYaw) * pt;
 
+            setupHandView(pt, stretch);
+            GlStateManager.pushMatrix();
+            cameraEffects(pt);
             mc.entityRenderer.enableLightmap();
             // rotateArroundXAndY
             GlStateManager.pushMatrix();
@@ -106,6 +161,10 @@ final class OldAnimations189 {
             GlStateManager.disableRescaleNormal();
             RenderHelper.disableStandardItemLighting();
             mc.entityRenderer.disableLightmap();
+            GlStateManager.popMatrix();
+            // o resto do renderHand do vanilla: fogo/agua na tela e efeitos de camera
+            ir.renderOverlays(pt);
+            cameraEffects(pt);
             return true;
         } catch (Throwable t) {
             broken = true;

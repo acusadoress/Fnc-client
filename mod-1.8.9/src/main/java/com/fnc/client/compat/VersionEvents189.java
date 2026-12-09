@@ -24,7 +24,8 @@ public class VersionEvents189 {
 
     /** Quanto esticar na horizontal (1 = normal). */
     private float stretch() {
-        if (FNCMod.modules == null || !ModuleManager.aspectRatio.isEnabled() || mc.displayHeight <= 0) return 1f;
+        if (FNCMod.modules == null || !ModuleManager.aspectRatio.isEnabled() || mc.displayHeight <= 0
+                || com.fnc.client.util.Platform.isMobile()) return 1f;
         double screen = mc.displayWidth / (double) mc.displayHeight;
         double target = ModuleManager.aspectRatio.target();
         if (target <= 0.5 || Math.abs(screen - target) < 0.001) return 1f;
@@ -97,6 +98,9 @@ public class VersionEvents189 {
     public void onRenderTick(TickEvent.RenderTickEvent e) {
         // As nuvens usam outra projecao e ficariam tortas com a tela esticada: escondemos durante o frame
         if (e.phase == TickEvent.Phase.START) {
+            // Defendendo + segurando o ataque mirando num bloco: braco continua batendo (igual 1.7)
+            if (FNCMod.modules != null && mc.thePlayer != null && mc.currentScreen == null
+                    && mc.gameSettings.keyBindAttack.isKeyDown()) OldAnimations189.localSwing();
             if (stretch() != 1f && mc.gameSettings != null) {
                 savedClouds = mc.gameSettings.clouds;
                 mc.gameSettings.clouds = 0;
@@ -112,8 +116,7 @@ public class VersionEvents189 {
     @SubscribeEvent
     public void onRenderHand(RenderHandEvent e) {
         if (FNCMod.modules == null) return;
-        applyStretch();
-        if (OldAnimations189.render(e.partialTicks)) e.setCanceled(true);
+        if (OldAnimations189.render(e.partialTicks, stretch())) e.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -139,7 +142,8 @@ public class VersionEvents189 {
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre e) {
         if (e.type != RenderGameOverlayEvent.ElementType.ALL || FNCMod.modules == null) return;
-        if (!ModuleManager.motionBlur.isEnabled() || !OpenGlHelper.shadersSupported || !OpenGlHelper.isFramebufferEnabled()) {
+        if (!ModuleManager.motionBlur.isEnabled() || com.fnc.client.util.Platform.isMobile()
+                || !OpenGlHelper.shadersSupported || !OpenGlHelper.isFramebufferEnabled()) {
             if (blur != null) disposeBlur();
             return;
         }
