@@ -82,7 +82,7 @@ public final class VisualModules {
         private int saved;
 
         public BackgroundFps() {
-            super("bgfps", "FPS em segundo plano", "Limita FPS quando o jogo nao esta em foco", Category.VISUAL, true);
+            super("bgfps", "FPS em segundo plano", "Limita FPS quando o jogo nao esta em foco", Category.PERFORMANCE, true);
         }
 
         @Override

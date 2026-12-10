@@ -19,12 +19,16 @@ public class Zoom extends Module {
     private final SliderSetting factor;
     private final BoolSetting smooth;
     private final BoolSetting scroll;
+    private final BoolSetting toggleMode;
+    private boolean toggledOn;
 
     public Zoom() {
         super("zoom", "Zoom", "Segure C (rodinha ajusta o zoom)", Category.PVP, true);
         factor = add(new SliderSetting("factor", "Quantidade de zoom", 4, 1.5, 10, 0.5, "x"));
         smooth = add(new BoolSetting("smooth", "Camera suave", true));
         scroll = add(new BoolSetting("scroll", "Ajustar com a rodinha", true));
+        toggleMode = add(new BoolSetting("toggle", "Modo alternar (aperta 1x liga, 1x desliga)",
+                com.fnc.client.util.Platform.isMobile()));
     }
 
     public boolean isZooming() {
@@ -33,8 +37,16 @@ public class Zoom extends Module {
 
     @Override
     public void onTickAlways() {
-        boolean want = isEnabled() && mc.thePlayer != null && mc.currentScreen == null
-                && Compat.isKeyDown(FNCMod.keyZoom);
+        boolean want;
+        if (toggleMode.get()) {
+            while (FNCMod.keyZoom.isPressed()) toggledOn = !toggledOn;
+            want = toggledOn;
+        } else {
+            toggledOn = false;
+            want = Compat.isKeyDown(FNCMod.keyZoom);
+        }
+        want = want && isEnabled() && mc.thePlayer != null && mc.currentScreen == null;
+        if (mc.currentScreen != null) toggledOn = false;
         if (want && !zooming) {
             zooming = true;
             currentFactor = factor.getFloat();

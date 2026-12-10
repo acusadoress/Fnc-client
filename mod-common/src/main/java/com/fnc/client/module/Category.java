@@ -6,6 +6,7 @@ public enum Category {
     BEDWARS("BedWars"),
     HG("HG"),
     VISUAL("Visual"),
+    PERFORMANCE("FNC Desempenho"),
     INTERFACE("Interface");
 
     public final String label;

@@ -32,6 +32,13 @@ public class ModuleManager {
     public static RenderModules.MotionBlur motionBlur;
     public static RenderModules.AspectRatio aspectRatio;
     public static RenderModules.FncIcon fncIcon;
+    public static QolModules.DynamicFov dynamicFov;
+    public static QolModules.BlockOverlay blockOverlay;
+    public static QolModules.EntityCulling entityCulling;
+
+    /** No celular estes comecam desligados (precisam de teclado/mouse ou pesam no GPU do celular). */
+    private static final java.util.Set<String> MOBILE_OFF = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "keystrokes", "togglesneak", "motion_blur", "aspect_ratio", "chunk_borders", "bgfps"));
 
     private final List<Module> all = new ArrayList<Module>();
     private final List<HudModule> huds = new ArrayList<HudModule>();
@@ -77,6 +84,10 @@ public class ModuleManager {
         add(new ExtraModules.Hitbox());
         add(chunkBorders = new ExtraModules.ChunkBorders());
         add(motionBlur = new RenderModules.MotionBlur());
+        add(dynamicFov = new QolModules.DynamicFov());
+        add(blockOverlay = new QolModules.BlockOverlay());
+        add(new QolModules.PotatoMode());
+        add(entityCulling = new QolModules.EntityCulling());
         add(aspectRatio = new RenderModules.AspectRatio());
 
         add(mainMenu = new ExtraModules.MainMenu());
@@ -109,7 +120,7 @@ public class ModuleManager {
         for (Module m : all) {
             boolean known = cfg.hasModule(m.id);
             FNCConfig.ModuleData d = cfg.module(m.id);
-            if (!known) d.enabled = m.isDefaultEnabled();
+            if (!known) d.enabled = m.isDefaultEnabled() && !(com.fnc.client.util.Platform.isMobile() && MOBILE_OFF.contains(m.id));
             m.setEnabledSilently(d.enabled);
             if (d.settings == null) d.settings = new java.util.HashMap<String, String>();
             for (com.fnc.client.setting.Setting st : m.getSettings()) {

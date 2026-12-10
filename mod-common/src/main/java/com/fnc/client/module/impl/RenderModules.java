@@ -48,9 +48,9 @@ public final class RenderModules {
         public final SliderSetting amount;
 
         public MotionBlur() {
-            super("motion_blur", "Motion Blur", Compat.SUPPORTS_RENDER_HOOKS
-                    ? "Desfoque de movimento ao virar a tela" : "Disponível só na 1.8.9", Category.VISUAL, false);
-            amount = add(new SliderSetting("amount", "Intensidade", 5, 1, 9, 1, ""));
+            super("motion_blur", "Motion Blur", com.fnc.client.util.Platform.isMobile() ? "Indisponível no celular"
+                    : Compat.SUPPORTS_RENDER_HOOKS ? "Desfoque de movimento ao virar a tela" : "Disponível só na 1.8.9", Category.VISUAL, false);
+            amount = add(new SliderSetting("amount", "Intensidade", 3, 1, 9, 1, ""));
         }
 
         @Override
@@ -71,8 +71,8 @@ public final class RenderModules {
         public final SliderSetting custom;
 
         public AspectRatio() {
-            super("aspect_ratio", "Tela Esticada", Compat.SUPPORTS_RENDER_HOOKS
-                    ? "Aspect ratio esticado (4:3, 5:4...)" : "Disponível só na 1.8.9", Category.VISUAL, false);
+            super("aspect_ratio", "Tela Esticada", com.fnc.client.util.Platform.isMobile() ? "Indisponível no celular"
+                    : Compat.SUPPORTS_RENDER_HOOKS ? "Aspect ratio esticado (4:3, 5:4...)" : "Disponível só na 1.8.9", Category.VISUAL, false);
             ratio = add(new ModeSetting("ratio", "Proporção", 0, "4:3", "5:4", "3:2", "16:10", "Personalizada"));
             custom = add(new SliderSetting("custom", "Proporção personalizada", 1.33, 1.0, 2.0, 0.01, ""));
         }

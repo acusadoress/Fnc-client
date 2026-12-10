@@ -36,7 +36,8 @@ public class Perspective extends Module {
         super("perspective", "Freelook (Perspective)", "Segure Alt esq. para olhar em volta", Category.PVP, true);
         invertPitch = add(new BoolSetting("invert_pitch", "Inverter vertical (cima/baixo)", false));
         invertYaw = add(new BoolSetting("invert_yaw", "Inverter horizontal (esq./dir.)", false));
-        toggleMode = add(new BoolSetting("toggle", "Modo alternar (aperta 1x liga, 1x desliga)", false));
+        toggleMode = add(new BoolSetting("toggle", "Modo alternar (aperta 1x liga, 1x desliga)",
+                com.fnc.client.util.Platform.isMobile()));
     }
 
     public boolean isActive() {
