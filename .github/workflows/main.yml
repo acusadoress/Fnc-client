@@ -1,4 +1,7 @@
 # Gera o FNC Client completo: mods 1.8.9 + 1.7.10 e o instalador .exe para Windows 10/11 x64.
+# Como usar: suba o arquivo fnc-source.zip (projeto inteiro) na raiz do repositorio
+# e este arquivo em .github/workflows. Ou suba este projeto para um repositorio no GitHub -> aba "Actions" -> "Build FNC Client"
+# -> "Run workflow". No fim, baixe o artefato "FNC-Client-Windows".
 name: Build FNC Client
 
 on:
@@ -15,6 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Usar o projeto do fnc-source.zip
+        run: |
+          if [ -f fnc-source.zip ]; then
+            rm -rf mod-common mod-1.8.9 mod-1.7.10 launcher server
+            unzip -q -o fnc-source.zip
+            echo "Projeto extraido do fnc-source.zip"
+          else
+            echo "fnc-source.zip nao encontrado: usando os arquivos do repositorio"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,6 +52,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Usar o projeto do fnc-source.zip
+        run: |
+          if [ -f fnc-source.zip ]; then
+            rm -rf mod-common mod-1.8.9 mod-1.7.10 launcher server
+            unzip -q -o fnc-source.zip
+            echo "Projeto extraido do fnc-source.zip"
+          else
+            echo "fnc-source.zip nao encontrado: usando os arquivos do repositorio"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -72,6 +93,14 @@ jobs:
     needs: [ mod-1-8-9, mod-1-7-10 ]
     steps:
       - uses: actions/checkout@v4
+      - name: Usar o projeto do fnc-source.zip
+        shell: pwsh
+        run: |
+          if (Test-Path fnc-source.zip) {
+            foreach ($d in 'mod-common','mod-1.8.9','mod-1.7.10','launcher','server') { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
+            Expand-Archive -Path fnc-source.zip -DestinationPath . -Force
+            Write-Host "Projeto extraido do fnc-source.zip"
+          } else { Write-Host "fnc-source.zip nao encontrado: usando os arquivos do repositorio" }
       - uses: actions/download-artifact@v4
         with:
           name: mod-1.8.9
