@@ -1,272 +1,139 @@
-// Servidor do FNC Client (Cloudflare Workers + D1, plano gratuito).
-//
-// POST /ping     { "name": "seunick", "check": ["nick1", ...], "server": "jogar.mush.com.br",
-//                  "friends": ["amigo1", ...], "cape": "nota" }
-//   -> marca "seunick" como online com o FNC, responde quais nicks de "check" usam o FNC,
-//      qual capa FNC cada um escolheu ("capeIds": {nick: capa}) e o status dos "friends".
-// POST /friends  { "friends": ["amigo1", ...] }
-//   -> so o status dos amigos (usado pelo painel de amigos, sem marcar ninguem como online).
-//
-// POST /cape/upload   (Authorization: Bearer <token do Minecraft>)  { "png": "<base64>" }
-//   ou { "png": ..., "name": "nick", "serverId": "<hex>" } depois de o launcher chamar o "join" da Mojang
-//   -> guarda a capa propria do jogador (a Mojang confirma que a conta e dele)
-// POST /cape/remove   (mesma confirmacao)
-// GET  /cape/<nick>   -> PNG da capa propria
-//
-// Guarda so: nick, horario do ultimo aviso e (se a pessoa deixou) o servidor em que esta.
-// Apaga quem sumiu ha mais de 7 dias.
+# Gera o FNC Client completo: mods 1.8.9 + 1.7.10 e o instalador .exe para Windows 10/11 x64.
+# Como usar: suba o arquivo fnc-source.zip (projeto inteiro) na raiz do repositorio
+# e este arquivo em .github/workflows. Ou suba este projeto para um repositorio no GitHub -> aba "Actions" -> "Build FNC Client"
+# -> "Run workflow". No fim, baixe o artefato "FNC-Client-Windows" (PC).
+name: Build FNC Client
 
-const ONLINE_MS = 3 * 60 * 1000;   // conta como "usando FNC" se avisou nos ultimos 3 min
-const WRITE_EVERY_MS = 90 * 1000;  // so grava de novo depois de 90 s (economiza o limite gratis)
-const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
-const NAME_RE = /^[a-z0-9_]{2,16}$/;
-const SERVER_RE = /^[a-z0-9.-]{1,64}(:\d{1,5})?$/;
-const CAPE_RE = /^[a-z0-9_]{1,16}$/;
-const MAX_PER_MINUTE = 30;         // limite de pedidos por IP (protecao contra abuso)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
 
-let schemaChecked = false;
-const hits = new Map();
+env:
+  GRADLE_VERSION: "8.8"
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-  });
-}
+jobs:
+  mod-1-8-9:
+    name: Mod 1.8.9
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Usar o projeto do fnc-source.zip
+        run: |
+          if [ -f fnc-source.zip ]; then
+            rm -rf mod-common mod-1.8.9 mod-1.7.10 launcher server
+            unzip -q -o fnc-source.zip
+            echo "Projeto extraido do fnc-source.zip"
+          else
+            echo "fnc-source.zip nao encontrado: usando os arquivos do repositorio"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Compilar
+        working-directory: mod-1.8.9
+        run: gradle build --no-daemon --stacktrace
+      - name: Conferir jar
+        run: ls -la mod-1.8.9/build/libs && test -f mod-1.8.9/build/libs/fnc-mod-1.8.9.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-1.8.9
+          path: mod-1.8.9/build/libs/fnc-mod-1.8.9.jar
+          if-no-files-found: error
 
-/** Cria as colunas novas na primeira vez (bancos criados com a versao antiga). */
-async function ensureSchema(env) {
-  if (schemaChecked) return;
-  await env.DB.prepare(
-    'CREATE TABLE IF NOT EXISTS capes (name TEXT PRIMARY KEY, png TEXT NOT NULL, ver INTEGER NOT NULL)'
-  ).run();
-  for (const col of ['server', 'cape']) {
-    try {
-      await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${col} TEXT`).run();
-    } catch (_) {
-      // a coluna ja existe
-    }
-  }
-  schemaChecked = true;
-}
+  mod-1-7-10:
+    name: Mod 1.7.10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Usar o projeto do fnc-source.zip
+        run: |
+          if [ -f fnc-source.zip ]; then
+            rm -rf mod-common mod-1.8.9 mod-1.7.10 launcher server
+            unzip -q -o fnc-source.zip
+            echo "Projeto extraido do fnc-source.zip"
+          else
+            echo "fnc-source.zip nao encontrado: usando os arquivos do repositorio"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Compilar
+        working-directory: mod-1.7.10
+        run: gradle build --no-daemon --stacktrace
+      - name: Separar o jar final (reobfuscado)
+        working-directory: mod-1.7.10/build/libs
+        run: |
+          ls -la
+          JAR=$(ls *.jar | grep -v -E -- '-(dev|sources|javadoc|preShadow)\.jar$' | head -n 1)
+          echo "Jar final: $JAR"
+          test -n "$JAR"
+          mkdir -p ../out && cp "$JAR" ../out/fnc-mod-1.7.10.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-1.7.10
+          path: mod-1.7.10/build/out/fnc-mod-1.7.10.jar
+          if-no-files-found: error
 
-/** Limite simples por IP (por instancia do Worker). */
-function limited(request) {
-  const ip = request.headers.get('CF-Connecting-IP') || 'x';
-  const minute = Math.floor(Date.now() / 60000);
-  const key = ip + ':' + minute;
-  const n = (hits.get(key) || 0) + 1;
-  hits.set(key, n);
-  if (hits.size > 5000) {
-    for (const k of hits.keys()) if (!k.endsWith(':' + minute)) hits.delete(k);
-  }
-  return n > MAX_PER_MINUTE;
-}
+  launcher:
+    name: Launcher Windows (.exe)
+    runs-on: windows-latest
+    needs: [ mod-1-8-9, mod-1-7-10 ]
+    permissions:
+      contents: write   # para publicar o Release que o launcher usa para se atualizar
+    steps:
+      - uses: actions/checkout@v4
+      - name: Usar o projeto do fnc-source.zip
+        shell: pwsh
+        run: |
+          if (Test-Path fnc-source.zip) {
+            foreach ($d in 'mod-common','mod-1.8.9','mod-1.7.10','launcher','server') { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
+            Expand-Archive -Path fnc-source.zip -DestinationPath . -Force
+            Write-Host "Projeto extraido do fnc-source.zip"
+          } else { Write-Host "fnc-source.zip nao encontrado: usando os arquivos do repositorio" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: mod-1.8.9
+          path: launcher/resources/mods
+      - uses: actions/download-artifact@v4
+        with:
+          name: mod-1.7.10
+          path: launcher/resources/mods
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependencias
+        working-directory: launcher
+        run: npm install --no-audit --no-fund
+      - name: Checar sintaxe
+        working-directory: launcher
+        run: npm run check
+      - name: Gerar .exe e publicar a atualizacao
+        working-directory: launcher
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Publica um Release "v<versao>" neste repositorio com o instalador e o latest.yml.
+        # O launcher instalado confere esse Release e mostra "Atualizar FNC Client".
+        # Se a versao nao mudou, o Release ja existe e nada novo e publicado.
+        run: npx electron-builder --win --x64 --publish always "-c.publish.owner=${{ github.repository_owner }}" "-c.publish.repo=${{ github.event.repository.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FNC-Client-Windows
+          path: |
+            launcher/dist/*.exe
+            launcher/dist/latest.yml
+          if-no-files-found: error
 
-function cleanNames(list, max) {
-  if (!Array.isArray(list)) return [];
-  return [...new Set(list.map((n) => String(n).toLowerCase()).filter((n) => NAME_RE.test(n)))].slice(0, max);
-}
-
-/** Consulta em grupos de 90 (o D1 aceita no maximo 100 valores por consulta). */
-async function selectIn(env, sqlStart, names, firstBinds) {
-  let rows = [];
-  for (let i = 0; i < names.length; i += 90) {
-    const part = names.slice(i, i + 90);
-    const marks = part.map((_, j) => '?' + (j + 1 + firstBinds.length)).join(',');
-    const res = await env.DB.prepare(`${sqlStart} (${marks})`).bind(...firstBinds, ...part).all();
-    rows = rows.concat(res.results || []);
-  }
-  return rows;
-}
-
-async function friendsStatus(env, friends, now) {
-  if (!friends.length) return [];
-  const rows = await selectIn(env, 'SELECT name, last, server FROM users WHERE name IN', friends, []);
-  const byName = new Map(rows.map((r) => [r.name, r]));
-  return friends.map((name) => {
-    const r = byName.get(name);
-    if (!r) return { name, online: false, last: 0, server: null };
-    const online = now - r.last < ONLINE_MS;
-    return { name, online, last: r.last, server: online ? r.server || null : null };
-  });
-}
-
-const MAX_CAPE_BYTES = 300 * 1024;
-
-/**
- * Confere com a Mojang de quem e a conta, do mesmo jeito que um servidor de Minecraft faz:
- * o launcher chama "join" com um codigo aleatorio e aqui perguntamos "hasJoined".
- * (Se nao vier o codigo, tenta pelo token.) Assim ninguem envia capa no nome de outro.
- */
-async function mojangName(request, body) {
-  const ua = { 'User-Agent': 'FNC-Client-Server/1.0' };
-  const wanted = String((body && body.name) || '').toLowerCase();
-  const serverId = String((body && body.serverId) || '');
-  if (NAME_RE.test(wanted) && /^[a-f0-9]{16,64}$/.test(serverId)) {
-    const u = 'https://sessionserver.mojang.com/session/minecraft/hasJoined?username=' +
-      encodeURIComponent(wanted) + '&serverId=' + serverId;
-    const res = await fetch(u, { headers: ua });
-    if (res.status === 200) {
-      const p = await res.json();
-      const name = String(p.name || '').toLowerCase();
-      if (name === wanted) return { name };
-    }
-    return { error: `Mojang nao confirmou a conta (hasJoined ${res.status}). Tente de novo.` };
-  }
-  const auth = request.headers.get('Authorization') || '';
-  if (!/^Bearer [A-Za-z0-9._-]{20,8000}$/.test(auth)) return { error: 'Faltou o login da conta.' };
-  const res = await fetch('https://api.minecraftservices.com/minecraft/profile', { headers: { ...ua, Authorization: auth } });
-  if (!res.ok) return { error: `Mojang recusou o login (${res.status}). Entre de novo no launcher.` };
-  const p = await res.json();
-  const name = String(p.name || '').toLowerCase();
-  return NAME_RE.test(name) ? { name } : { error: 'Conta sem Minecraft.' };
-}
-
-/** PNG valido, proporcao 2:1 (igual capa do Minecraft) e no maximo 1024x512. */
-function checkCapePng(bytes) {
-  if (bytes.length < 60 || bytes.length > MAX_CAPE_BYTES) return 'A capa precisa ter no maximo 300 KB.';
-  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (!sig.every((b, i) => bytes[i] === b)) return 'A capa precisa ser um arquivo PNG.';
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const w = dv.getUint32(16), h = dv.getUint32(20);
-  if (w !== h * 2 || w < 64 || w > 1024 || w % 64 !== 0) return `A capa precisa ter 64x32, 128x64, ... ate 1024x512 (essa tem ${w}x${h}).`;
-  return null;
-}
-
-function b64ToBytes(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-async function handleCape(request, env, url) {
-  await ensureSchema(env);
-  if (request.method === 'GET') {
-    const name = decodeURIComponent(url.pathname.slice('/cape/'.length)).toLowerCase();
-    if (!NAME_RE.test(name)) return json({ error: 'nick invalido' }, 400);
-    const row = await env.DB.prepare('SELECT png FROM capes WHERE name = ?1').bind(name).all();
-    const r = row.results && row.results[0];
-    if (!r) return json({ error: 'sem capa' }, 404);
-    return new Response(b64ToBytes(r.png), {
-      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' },
-    });
-  }
-  if (request.method !== 'POST') return json({ error: 'not found' }, 404);
-  if (limited(request)) return json({ error: 'muitos pedidos' }, 429);
-  let body = {};
-  try {
-    body = await request.json();
-  } catch (_) {
-    body = {};
-  }
-  const who = await mojangName(request, body);
-  if (!who.name) return json({ error: who.error }, 401);
-  const name = who.name;
-  if (url.pathname === '/cape/remove') {
-    await env.DB.prepare('DELETE FROM capes WHERE name = ?1').bind(name).run();
-    return json({ ok: true });
-  }
-  if (url.pathname !== '/cape/upload') return json({ error: 'not found' }, 404);
-  const b64 = String(body.png || '');
-  if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return json({ error: 'PNG invalido' }, 400);
-  let bytes;
-  try {
-    bytes = b64ToBytes(b64);
-  } catch (_) {
-    return json({ error: 'PNG invalido' }, 400);
-  }
-  const err = checkCapePng(bytes);
-  if (err) return json({ error: err }, 400);
-  const ver = Date.now();
-  await env.DB.prepare(
-    'INSERT INTO capes (name, png, ver) VALUES (?1, ?2, ?3) ON CONFLICT(name) DO UPDATE SET png = excluded.png, ver = excluded.ver'
-  ).bind(name, b64, ver).run();
-  return json({ ok: true, name, ver });
-}
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (request.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'fnc-users' });
-    if (request.method === 'GET' && url.pathname === '/stats') {
-      // quantas pessoas estao com o FNC aberto (avisaram nos ultimos 3 min)
-      const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE last > ?1').bind(Date.now() - ONLINE_MS).all();
-      const n = row.results && row.results[0] ? row.results[0].n : 0;
-      return new Response(JSON.stringify({ online: n }), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30' },
-      });
-    }
-    if (url.pathname.startsWith('/cape/')) return handleCape(request, env, url);
-    if (request.method !== 'POST' || (url.pathname !== '/ping' && url.pathname !== '/friends')) {
-      return json({ error: 'not found' }, 404);
-    }
-    if (limited(request)) return json({ error: 'muitos pedidos' }, 429);
-
-    let body;
-    try {
-      body = await request.json();
-    } catch (_) {
-      return json({ error: 'json invalido' }, 400);
-    }
-    await ensureSchema(env);
-    const now = Date.now();
-    const friends = cleanNames(body.friends, 100);
-
-    if (url.pathname === '/friends') {
-      return json({ friends: await friendsStatus(env, friends, now) });
-    }
-
-    // ----- /ping -----
-    const name = String(body.name || '').toLowerCase();
-    if (!NAME_RE.test(name)) return json({ error: 'nick invalido' }, 400);
-    let server = body.server ? String(body.server).toLowerCase().trim() : null;
-    if (server && !SERVER_RE.test(server)) server = null;
-
-    const cape = typeof body.cape === 'string' && CAPE_RE.test(body.cape) ? body.cape : null;
-
-    if (body.offline === true) {
-      // Conta offline (pirata): qualquer um pode usar qualquer nick, entao ela nunca muda a capa
-      // de ninguem. So marca que esta online (a capa que ja estava salva no nick continua igual).
-      await env.DB.prepare(
-        'INSERT INTO users (name, last, server, cape) VALUES (?1, ?2, ?3, NULL) ' +
-        'ON CONFLICT(name) DO UPDATE SET last = excluded.last, server = excluded.server ' +
-        'WHERE users.last < ?4 OR IFNULL(users.server, \'\') <> IFNULL(excluded.server, \'\')'
-      ).bind(name, now, server, now - WRITE_EVERY_MS).run();
-    } else {
-    // Grava/atualiza so se o ultimo registro for antigo ou se o servidor/capa mudou
-    await env.DB.prepare(
-      'INSERT INTO users (name, last, server, cape) VALUES (?1, ?2, ?3, ?4) ' +
-      'ON CONFLICT(name) DO UPDATE SET last = excluded.last, server = excluded.server, cape = excluded.cape ' +
-      'WHERE users.last < ?5 OR IFNULL(users.server, \'\') <> IFNULL(excluded.server, \'\') ' +
-      'OR IFNULL(users.cape, \'\') <> IFNULL(excluded.cape, \'\')'
-    ).bind(name, now, server, cape, now - WRITE_EVERY_MS).run();
-    }
-
-    const check = cleanNames(body.check, 200);
-    const rows = check.length
-      ? await selectIn(env, 'SELECT name, cape FROM users WHERE last > ?1 AND name IN', check, [now - ONLINE_MS])
-      : [];
-    const users = rows.map((r) => r.name);
-    const capeIds = {};
-    for (const r of rows) if (r.cape) capeIds[r.name] = r.cape;
-    // capa propria: manda a versao junto (o client baixa de novo quando muda)
-    const customs = rows.filter((r) => r.cape === 'custom').map((r) => r.name);
-    if (customs.length) {
-      const vers = await selectIn(env, 'SELECT name, ver FROM capes WHERE name IN', customs, []);
-      const byName = new Map(vers.map((v) => [v.name, v.ver]));
-      for (const n of customs) {
-        if (byName.has(n)) capeIds[n] = 'custom' + byName.get(n);
-        else delete capeIds[n];
-      }
-    }
-    const capes = Object.keys(capeIds); // versoes antigas do client (so mostravam a capa nota)
-
-    // Limpeza ocasional (1 em cada 200 pedidos)
-    if (Math.random() < 0.005) {
-      await env.DB.prepare('DELETE FROM users WHERE last < ?1').bind(now - KEEP_MS).run();
-    }
-    return json({ users, capes, capeIds, friends: await friendsStatus(env, friends, now) });
-  },
-};
