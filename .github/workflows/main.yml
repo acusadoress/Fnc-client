@@ -1,7 +1,7 @@
 # Gera o FNC Client completo: mods 1.8.9 + 1.7.10 e o instalador .exe para Windows 10/11 x64.
 # Como usar: suba o arquivo fnc-source.zip (projeto inteiro) na raiz do repositorio
 # e este arquivo em .github/workflows. Ou suba este projeto para um repositorio no GitHub -> aba "Actions" -> "Build FNC Client"
-# -> "Run workflow". No fim, baixe o artefato "FNC-Client-Windows".
+# -> "Run workflow". No fim, baixe o artefato "FNC-Client-Windows" (PC).
 name: Build FNC Client
 
 on:
@@ -91,6 +91,8 @@ jobs:
     name: Launcher Windows (.exe)
     runs-on: windows-latest
     needs: [ mod-1-8-9, mod-1-7-10 ]
+    permissions:
+      contents: write   # para publicar o Release que o launcher usa para se atualizar
     steps:
       - uses: actions/checkout@v4
       - name: Usar o projeto do fnc-source.zip
@@ -118,14 +120,20 @@ jobs:
       - name: Checar sintaxe
         working-directory: launcher
         run: npm run check
-      - name: Gerar .exe
+      - name: Gerar .exe e publicar a atualizacao
         working-directory: launcher
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder --win --x64 --publish never
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Publica um Release "v<versao>" neste repositorio com o instalador e o latest.yml.
+        # O launcher instalado confere esse Release e mostra "Atualizar FNC Client".
+        # Se a versao nao mudou, o Release ja existe e nada novo e publicado.
+        run: npx electron-builder --win --x64 --publish always "-c.publish.owner=${{ github.repository_owner }}" "-c.publish.repo=${{ github.event.repository.name }}"
       - uses: actions/upload-artifact@v4
         with:
           name: FNC-Client-Windows
           path: |
             launcher/dist/*.exe
+            launcher/dist/latest.yml
           if-no-files-found: error
+
